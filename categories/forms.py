@@ -1,0 +1,22 @@
+from django import forms
+from .models import Category
+
+
+class CategoryForm(forms.ModelForm):
+    class Meta:
+        model = Category
+        fields = ['name', 'description', 'icon', 'badge_color', 'is_active']
+        widgets = {
+            'name': forms.TextInput(attrs={
+                'class': 'form-control',
+                'placeholder': 'e.g., Wires & Cables, Switches & Sockets, LED Lighting'
+            }),
+            'description': forms.Textarea(attrs={
+                'class': 'form-control',
+                'rows': 3,
+                'placeholder': 'Category details, applications or brands covered...'
+            }),
+            'icon': forms.Select(attrs={'class': 'form-select'}),
+            'badge_color': forms.Select(attrs={'class': 'form-select'}),
+            'is_active': forms.CheckboxInput(attrs={'class': 'form-check-input', 'id': 'categoryActiveCheck'}),
+        }

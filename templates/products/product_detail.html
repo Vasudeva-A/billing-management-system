@@ -1,0 +1,187 @@
+{% extends 'base.html' %}
+{% load humanize %}
+
+{% block title %}{{ product.name }} ({{ product.product_id }}){% endblock %}
+
+{% block content %}
+<div class="container-fluid px-0">
+    <!-- Top Action Bar -->
+    <div class="d-flex flex-column flex-md-row justify-content-between align-items-md-center pb-3 mb-4 border-bottom">
+        <div>
+            <div class="d-flex align-items-center gap-2 mb-1">
+                <h3 class="fw-bold mb-0">{{ product.name }}</h3>
+                <span class="badge bg-primary fs-6">{{ product.product_id }}</span>
+                {% if product.is_active %}
+                <span class="badge bg-success">Active</span>
+                {% else %}
+                <span class="badge bg-secondary">Deactivated</span>
+                {% endif %}
+            </div>
+            <p class="text-muted small mb-0">{{ product.category.name }} &bull; Brand: {{ product.brand|default:"Generic" }}</p>
+        </div>
+        <div class="mt-3 mt-md-0 d-flex gap-2">
+            <a href="{% url 'products:product_update' product.id %}" class="btn btn-outline-primary d-flex align-items-center gap-2">
+                <i class="bi bi-pencil"></i> Edit Product
+            </a>
+            <a href="{% url 'products:product_list' %}" class="btn btn-outline-secondary d-flex align-items-center gap-2">
+                <i class="bi bi-arrow-left"></i> All Products
+            </a>
+        </div>
+    </div>
+
+    <!-- Product Analytics & Specs Row -->
+    <div class="row g-4 mb-4">
+        <!-- Image & Quick Metrics -->
+        <div class="col-12 col-md-4">
+            <div class="card-custom p-3 text-center mb-4">
+                {% if product.product_image %}
+                <img src="{{ product.product_image.url }}" alt="{{ product.name }}" class="img-fluid rounded mb-3" style="max-height: 240px; object-fit: contain;">
+                {% else %}
+                <div class="rounded bg-light border p-5 mb-3 text-muted">
+                    <i class="bi bi-image fs-1 d-block mb-2"></i>
+                    <span>No image uploaded</span>
+                </div>
+                {% endif %}
+
+                <h4 class="fw-bold text-primary mb-1">{{ shop.currency_symbol }}{{ product.retail_price }}</h4>
+                <div class="text-muted small mb-3">Retail Price per {{ product.unit }}</div>
+
+                <div class="p-3 bg-light rounded text-start">
+                    <div class="d-flex justify-content-between mb-2">
+                        <span class="text-muted">Purchase Cost:</span>
+                        <strong>{{ shop.currency_symbol }}{{ product.purchase_price }}</strong>
+                    </div>
+                    <div class="d-flex justify-content-between mb-2">
+                        <span class="text-muted">Wholesale Rate:</span>
+                        <strong>{{ shop.currency_symbol }}{{ product.wholesale_price }}</strong>
+                    </div>
+                    <div class="d-flex justify-content-between mb-2">
+                        <span class="text-muted">Profit Margin / Unit:</span>
+                        <strong class="text-success">{{ shop.currency_symbol }}{{ product.margin_per_unit }} ({{ product.margin_percentage }}%)</strong>
+                    </div>
+                    <div class="d-flex justify-content-between">
+                        <span class="text-muted">GST Applicable:</span>
+                        <span class="badge bg-secondary">{{ product.gst_percentage }}%</span>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Stock Health Status -->
+            <div class="card-custom p-4">
+                <h6 class="fw-bold mb-3"><i class="bi bi-boxes text-primary me-2"></i>Inventory Standing</h6>
+                <div class="text-center py-2">
+                    <div class="display-6 fw-bold {% if product.available_quantity <= product.minimum_stock %}text-danger{% else %}text-success{% endif %}">
+                        {{ product.available_quantity }} {{ product.unit }}
+                    </div>
+                    <div class="text-muted small mb-3">Available On Hand</div>
+
+                    {% if product.available_quantity <= 0 %}
+                    <div class="alert alert-danger py-2 px-3 small">
+                        <i class="bi bi-exclamation-octagon-fill me-1"></i> Stock is completely exhausted!
+                    </div>
+                    {% elif product.available_quantity <= product.minimum_stock %}
+                    <div class="alert alert-warning py-2 px-3 small">
+                        <i class="bi bi-exclamation-triangle-fill me-1"></i> Below minimum threshold ({{ product.minimum_stock }} {{ product.unit }})!
+                    </div>
+                    {% else %}
+                    <div class="alert alert-success py-2 px-3 small">
+                        <i class="bi bi-check-circle-fill me-1"></i> Stock is healthy.
+                    </div>
+                    {% endif %}
+                </div>
+
+                <div class="border-top pt-3 small">
+                    <div class="d-flex justify-content-between mb-1">
+                        <span class="text-muted">Cost Valuation:</span>
+                        <strong>{{ shop.currency_symbol }}{{ product.stock_valuation|intcomma }}</strong>
+                    </div>
+                    <div class="d-flex justify-content-between">
+                        <span class="text-muted">Retail Valuation:</span>
+                        <strong>{{ shop.currency_symbol }}{{ product.retail_valuation|intcomma }}</strong>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Specifications & Audit History -->
+        <div class="col-12 col-md-8">
+            <!-- Specifications Details -->
+            <div class="card-custom p-4 mb-4">
+                <h5 class="fw-bold mb-3"><i class="bi bi-card-text text-primary me-2"></i>Product Details & Description</h5>
+                <p class="text-muted mb-4">{{ product.description|default:"No extended technical description provided." }}</p>
+
+                <div class="row g-3">
+                    <div class="col-6 col-sm-3">
+                        <div class="p-2 border rounded bg-light">
+                            <small class="text-muted d-block"><i class="bi bi-upc me-1 text-primary"></i>SKU / Barcode</small>
+                            <span class="fw-bold font-monospace text-primary">{{ product.sku|default:"N/A" }}</span>
+                        </div>
+                    </div>
+                    <div class="col-6 col-sm-3">
+                        <div class="p-2 border rounded bg-light">
+                            <small class="text-muted d-block">Measurement Unit</small>
+                            <span class="fw-bold">{{ product.unit }}</span>
+                        </div>
+                    </div>
+                    <div class="col-6 col-sm-3">
+                        <div class="p-2 border rounded bg-light">
+                            <small class="text-muted d-block">Cut-to-Length</small>
+                            <span class="fw-bold">{% if product.is_cut_to_length %}Yes (Decimal){% else %}No (Standard){% endif %}</span>
+                        </div>
+                    </div>
+                    <div class="col-6 col-sm-3">
+                        <div class="p-2 border rounded bg-light">
+                            <small class="text-muted d-block">Reorder Trigger</small>
+                            <span class="fw-bold">{{ product.minimum_stock }} {{ product.unit }}</span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Recent Inventory Transactions -->
+            <div class="card-custom">
+                <div class="card-header-custom">
+                    <h6 class="mb-0 fw-bold"><i class="bi bi-clock-history text-primary me-2"></i>Stock Movement History</h6>
+                    <span class="badge bg-light text-dark border">Audit Log</span>
+                </div>
+                <div class="table-responsive">
+                    <table class="table table-hover align-middle mb-0 small">
+                        <thead class="table-light">
+                            <tr>
+                                <th>Date & Time</th>
+                                <th>Movement</th>
+                                <th>Quantity</th>
+                                <th>Stock Before &rarr; After</th>
+                                <th>Reference</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% for log in recent_transactions %}
+                            <tr>
+                                <td>{{ log.created_at|date:"d M Y, h:i A" }}</td>
+                                <td>
+                                    <span class="badge 
+                                        {% if 'Inflow' in log.get_transaction_type_display or '+' in log.get_transaction_type_display %}bg-success
+                                        {% else %}bg-danger{% endif %}">
+                                        {{ log.get_transaction_type_display }}
+                                    </span>
+                                </td>
+                                <td class="fw-bold">{{ log.quantity }} {{ product.unit }}</td>
+                                <td>{{ log.stock_before }} &rarr; <strong>{{ log.stock_after }}</strong></td>
+                                <td><code>{{ log.reference_number|default:"Manual" }}</code></td>
+                            </tr>
+                            {% empty %}
+                            <tr>
+                                <td colspan="5" class="text-center py-4 text-muted">
+                                    No stock transaction movements recorded yet.
+                                </td>
+                            </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

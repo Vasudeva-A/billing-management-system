@@ -1,0 +1,160 @@
+{% load static %}
+{% load humanize %}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>Tax Invoice - {{ invoice.invoice_number }}</title>
+    <link rel="stylesheet" href="{% static 'css/bootstrap.min.css' %}">
+    <style>
+        body {
+            background-color: #f8fafc;
+            color: #0f172a;
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Arial, sans-serif;
+            font-size: 13px;
+        }
+        .invoice-box {
+            max-width: 800px;
+            margin: 20px auto;
+            padding: 30px;
+            background: #ffffff;
+            border: 1px solid #e2e8f0;
+            box-shadow: 0 4px 6px -1px rgba(0,0,0,0.1);
+        }
+        @media print {
+            body { background: #fff; margin: 0; padding: 0; }
+            .invoice-box { border: none; box-shadow: none; margin: 0; width: 100%; max-width: 100%; padding: 0; }
+            .no-print { display: none !important; }
+        }
+        .table-invoice th {
+            background-color: #0f172a !important;
+            color: #ffffff !important;
+            font-size: 12px;
+            text-transform: uppercase;
+        }
+    </style>
+</head>
+<body>
+
+<div class="container text-end my-3 no-print">
+    <button onclick="window.print()" class="btn btn-primary btn-sm px-3 shadow-sm">
+        Print A4 Invoice
+    </button>
+    <button onclick="window.close()" class="btn btn-secondary btn-sm px-3 ms-2">
+        Close Window
+    </button>
+</div>
+
+<div class="invoice-box">
+    <!-- Header -->
+    <div class="d-flex justify-content-between align-items-start pb-3 border-bottom mb-3">
+        <div>
+            <h3 class="fw-bold text-primary mb-1">{{ shop.shop_name }}</h3>
+            <p class="text-muted small mb-1">{{ shop.tagline }}</p>
+            <div class="small">{{ shop.address }}, {{ shop.city }}, {{ shop.state }} - {{ shop.pincode }}</div>
+            <div class="small">Phone: {{ shop.phone_number }} | Email: {{ shop.email }}</div>
+            <div class="small"><strong>GSTIN:</strong> {{ shop.gstin|default:"URP (Unregistered)" }}</div>
+        </div>
+        <div class="text-end">
+            <h4 class="fw-bold text-dark mb-1">TAX INVOICE</h4>
+            <div class="small"><strong>Invoice No:</strong> {{ invoice.invoice_number }}</div>
+            <div class="small"><strong>Date:</strong> {{ invoice.invoice_date|date:"d-m-Y h:i A" }}</div>
+            <div class="small"><strong>Payment:</strong> {{ invoice.get_payment_method_display }}</div>
+            <div class="badge {% if invoice.payment_status == 'PAID' %}bg-success{% else %}bg-warning text-dark{% endif %} mt-1">
+                {{ invoice.get_payment_status_display }}
+            </div>
+        </div>
+    </div>
+
+    <!-- Customer Details -->
+    <div class="card p-3 mb-3 bg-light border-0">
+        <span class="text-muted small fw-bold text-uppercase">Billed To (Customer Details)</span>
+        <h6 class="fw-bold mb-1">{{ invoice.customer_name }}</h6>
+        <div class="small">Phone: {{ invoice.customer_mobile|default:"Walk-in Customer" }}</div>
+        {% if invoice.customer_address %}<div class="small">Address: {{ invoice.customer_address }}</div>{% endif %}
+        {% if invoice.customer_gstin %}<div class="small">GSTIN: <strong>{{ invoice.customer_gstin }}</strong></div>{% endif %}
+    </div>
+
+    <!-- Items Table -->
+    <table class="table table-bordered table-invoice align-middle mb-3">
+        <thead>
+            <tr>
+                <th style="width: 30px;">#</th>
+                <th>Item Description</th>
+                <th style="width: 70px;">Unit</th>
+                <th style="width: 70px;">Qty</th>
+                <th style="width: 90px;">Rate (₹)</th>
+                <th style="width: 60px;">GST %</th>
+                <th style="width: 100px;" class="text-end">Amount (₹)</th>
+            </tr>
+        </thead>
+        <tbody>
+            {% for item in invoice.items.all %}
+            <tr>
+                <td>{{ forloop.counter }}</td>
+                <td>
+                    <div class="fw-semibold">{{ item.product_name }}</div>
+                    {% if item.product_sku %}<small class="text-muted">SKU: {{ item.product_sku }}</small>{% endif %}
+                </td>
+                <td>{{ item.unit }}</td>
+                <td class="fw-bold">{{ item.quantity }}</td>
+                <td>{{ item.unit_price|floatformat:2 }}</td>
+                <td>{{ item.gst_percentage|floatformat:0 }}%</td>
+                <td class="text-end fw-bold">{{ item.total_amount|floatformat:2 }}</td>
+            </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+
+    <!-- Totals Table -->
+    <div class="row justify-content-end mb-4">
+        <div class="col-6">
+            <table class="table table-sm table-bordered">
+                <tr>
+                    <td class="text-muted">Subtotal (Excl. Tax):</td>
+                    <td class="text-end fw-semibold">₹ {{ invoice.subtotal|floatformat:2 }}</td>
+                </tr>
+                <tr>
+                    <td class="text-muted">Discount:</td>
+                    <td class="text-end text-danger">- ₹ {{ invoice.discount_amount|floatformat:2 }}</td>
+                </tr>
+                <tr>
+                    <td class="text-muted">Total GST Tax:</td>
+                    <td class="text-end text-secondary">+ ₹ {{ invoice.tax_amount|floatformat:2 }}</td>
+                </tr>
+                <tr>
+                    <td class="text-muted">Round Off:</td>
+                    <td class="text-end">₹ {{ invoice.round_off|floatformat:2 }}</td>
+                </tr>
+                <tr class="table-light">
+                    <td class="fw-bold fs-6">GRAND TOTAL:</td>
+                    <td class="text-end fw-bold fs-6 text-primary">₹ {{ invoice.final_amount|floatformat:2 }}</td>
+                </tr>
+                <tr>
+                    <td class="text-muted">Amount Received:</td>
+                    <td class="text-end text-success fw-bold">₹ {{ invoice.paid_amount|floatformat:2 }}</td>
+                </tr>
+                <tr>
+                    <td class="text-muted">Balance Due:</td>
+                    <td class="text-end text-danger fw-bold">₹ {{ invoice.balance_amount|floatformat:2 }}</td>
+                </tr>
+            </table>
+        </div>
+    </div>
+
+    <!-- Terms & Signature -->
+    <div class="row align-items-end pt-3 border-top mt-4">
+        <div class="col-7 small text-muted">
+            <strong>Terms & Conditions:</strong><br>
+            {{ shop.terms_and_conditions|linebreaksbr }}
+            <div class="mt-2 text-dark">{{ shop.receipt_footer_note }}</div>
+        </div>
+        <div class="col-5 text-end">
+            <small class="d-block mb-4">For <strong>{{ shop.shop_name }}</strong></small>
+            <span class="border-top pt-1 small fw-bold">Authorized Signatory</span>
+        </div>
+    </div>
+</div>
+
+</body>
+</html>

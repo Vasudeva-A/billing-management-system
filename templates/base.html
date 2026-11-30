@@ -1,0 +1,56 @@
+{% load static %}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>{% block title %}{{ page_title|default:"Billing & Inventory" }}{% endblock %} - {{ shop.shop_name }}</title>
+    
+    <!-- Bootstrap 5 CSS -->
+    <link rel="stylesheet" href="{% static 'css/bootstrap.min.css' %}">
+    <!-- Bootstrap Icons -->
+    <link rel="stylesheet" href="{% static 'css/bootstrap-icons.min.css' %}">
+    <!-- Custom Style Sheet -->
+    <link rel="stylesheet" href="{% static 'css/style.css' %}">
+
+    {% block extra_css %}{% endblock %}
+</head>
+<body>
+
+<div class="app-wrapper">
+    <!-- Floating Minimalist Sidebar -->
+    {% include 'includes/sidebar.html' %}
+
+    <div class="main-wrapper">
+        <!-- Top Navbar -->
+        {% include 'includes/navbar.html' %}
+
+        <!-- Main Page Content -->
+        <main class="page-content-modern">
+            <!-- Toast / Flash Messages -->
+            {% include 'includes/messages.html' %}
+
+            {% block content %}{% endblock %}
+        </main>
+
+        <!-- Footer -->
+        <footer class="py-3 px-2 text-muted small no-print mt-auto">
+            <div class="d-flex flex-column flex-sm-row justify-content-between align-items-center">
+                <span>&copy; {% now "Y" %} <strong>{{ shop.shop_name }}</strong>. All rights reserved.</span>
+                <span>GSTIN: {{ shop.gstin|default:"N/A" }} &bull; Ph: {{ shop.phone_number }} &bull; Asia/Kolkata</span>
+            </div>
+        </footer>
+    </div>
+</div>
+
+<div class="modal-backdrop fade" id="sidebarBackdrop" style="display:none; z-index: 1025;"></div>
+
+<!-- Core Scripts -->
+<script src="{% static 'js/bootstrap.bundle.min.js' %}"></script>
+<script src="{% static 'js/chart.min.js' %}"></script>
+<script src="{% static 'js/main.js' %}"></script>
+
+{% block extra_js %}{% endblock %}
+
+</body>
+</html>

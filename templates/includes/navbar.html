@@ -1,0 +1,51 @@
+<header class="app-navbar-modern no-print">
+    <div class="d-flex align-items-center gap-3">
+        <!-- Mobile Sidebar Toggle -->
+        <button type="button" class="btn btn-white d-lg-none border rounded-circle p-2" id="sidebarToggleBtn" aria-label="Toggle menu">
+            <i class="bi bi-list fs-5"></i>
+        </button>
+
+        <!-- Navbar Search Pill (Matching reference design) -->
+        <div class="nav-search-pill d-none d-md-flex">
+            <i class="bi bi-search text-muted"></i>
+            <input type="text" placeholder="Search products, bills, customers..." onkeydown="if(event.key==='Enter'){ window.location.href='{% url 'products:product_list' %}?q='+this.value; }">
+            <i class="bi bi-sliders text-muted small"></i>
+        </div>
+    </div>
+
+    <div class="d-flex align-items-center gap-3">
+        <!-- Live Kolkata Clock Pill -->
+        <div class="d-none d-sm-flex align-items-center gap-2 bg-white px-3 py-2 border rounded-pill shadow-sm" style="font-size: 0.84rem;">
+            <i class="bi bi-clock-history" style="color: var(--pine-primary);"></i>
+            <span class="fw-bold" id="liveClockTime" style="color: var(--pine-primary);">--:--:-- IST</span>
+            <span class="text-muted small">&bull;</span>
+            <span class="text-muted small" id="liveClockDate">Loading...</span>
+        </div>
+
+        <!-- POS Shortcut Button (Matching dark pine pill button in reference) -->
+        <a href="{% url 'billing:pos' %}" class="btn btn-pine-primary d-flex align-items-center gap-2 px-3 py-2">
+            <i class="bi bi-plus-lg"></i>
+            <span class="d-none d-md-inline">New Sale (POS)</span>
+        </a>
+
+        <!-- User Profile Pill -->
+        <div class="dropdown">
+            <button class="btn btn-white bg-white border dropdown-toggle d-flex align-items-center gap-2 rounded-pill px-3 py-1 shadow-sm" type="button" data-bs-toggle="dropdown" aria-expanded="false">
+                <div class="rounded-circle text-white d-flex align-items-center justify-content-center" style="width: 28px; height: 28px; background-color: var(--pine-primary); font-size: 0.75rem;">
+                    {{ request.user.username|first|upper }}
+                </div>
+                <div class="text-start d-none d-md-block" style="line-height: 1.1;">
+                    <span class="small fw-bold d-block" style="color: var(--pine-primary);">{{ request.user.get_full_name|default:request.user.username }}</span>
+                    <span class="text-muted" style="font-size: 0.68rem;">{{ request.user.email|default:"Store Manager" }}</span>
+                </div>
+            </button>
+            <ul class="dropdown-menu dropdown-menu-end shadow-sm border-0 rounded-4 mt-2">
+                <li><h6 class="dropdown-header">Shop Account</h6></li>
+                <li><a class="dropdown-item py-2" href="{% url 'core:settings' %}"><i class="bi bi-shop me-2 text-primary"></i> Shop Settings</a></li>
+                <li><a class="dropdown-item py-2" href="{% url 'reports:sales_report' %}"><i class="bi bi-file-earmark-bar-graph me-2 text-success"></i> Sales Report</a></li>
+                <li><hr class="dropdown-divider"></li>
+                <li><a class="dropdown-item py-2 text-danger" href="{% url 'accounts:logout' %}"><i class="bi bi-box-arrow-right me-2"></i> Logout</a></li>
+            </ul>
+        </div>
+    </div>
+</header>

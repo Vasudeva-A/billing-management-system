@@ -1,0 +1,31 @@
+{% extends 'base.html' %}
+
+{% block title %}Delete Product - {{ object.name }}{% endblock %}
+
+{% block content %}
+<div class="container-fluid px-0">
+    <div class="row justify-content-center py-5">
+        <div class="col-12 col-md-6 col-lg-5">
+            <div class="card-custom border-danger p-4 text-center">
+                <div class="mb-3">
+                    <i class="bi bi-trash-fill text-danger" style="font-size: 3.5rem;"></i>
+                </div>
+                <h4 class="fw-bold mb-2">Delete Product?</h4>
+                <p class="text-muted">
+                    Are you sure you want to permanently delete <strong>"{{ object.name }}"</strong> (<code>{{ object.product_id }}</code>)?
+                </p>
+
+                <div class="alert alert-warning text-start small">
+                    <i class="bi bi-shield-exclamation me-1"></i> If this product has historical sales invoice records, deletion is blocked to maintain accounting integrity. You can deactivate the product instead.
+                </div>
+
+                <form method="post" class="mt-4 d-flex justify-content-center gap-3">
+                    {% csrf_token %}
+                    <a href="{% url 'products:product_list' %}" class="btn btn-light border px-4">Cancel</a>
+                    <button type="submit" class="btn btn-danger px-4">Confirm Delete</button>
+                </form>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

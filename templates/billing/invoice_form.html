@@ -1,0 +1,677 @@
+{% extends 'base.html' %}
+{% load static %}
+
+{% block title %}Create Sales Invoice{% endblock %}
+
+{% block content %}
+<div class="container-fluid px-0">
+    <!-- Header Toolbar -->
+    <div class="d-flex flex-column flex-md-row justify-content-between align-items-md-center pb-3 mb-4 border-bottom gap-2">
+        <div>
+            <h3 class="fw-bold mb-1 text-pine d-flex align-items-center">
+                <i class="bi bi-file-earmark-text-fill text-primary me-2"></i>Create Sales Invoice
+            </h3>
+            <p class="text-muted small mb-0">Generate formal B2B or Retail GST Tax Invoices with dynamic line items and payment clearance.</p>
+        </div>
+        <div class="d-flex align-items-center gap-2">
+            <a href="{% url 'billing:pos' %}" class="btn btn-outline-primary px-3 rounded-pill d-flex align-items-center gap-2">
+                <i class="bi bi-calculator-fill"></i> Switch to Fast POS
+            </a>
+            <a href="{% url 'billing:invoice_list' %}" class="btn btn-outline-secondary px-3 rounded-pill d-flex align-items-center gap-2">
+                <i class="bi bi-receipt"></i> Invoice List
+            </a>
+        </div>
+    </div>
+
+    <!-- Hidden products catalog for live JS search and calculations -->
+    <script type="application/json" id="invoiceProductsJson">
+        {{ products_json|safe }}
+    </script>
+
+    <form method="post" id="invoiceCreateForm" action="{% url 'billing:invoice_create' %}">
+        {% csrf_token %}
+        <input type="hidden" name="items_json" id="invoiceItemsPayload" value="[]">
+        <input type="hidden" name="is_wholesale_bill" id="isWholesaleBillHidden" value="false">
+
+        <div class="row g-4">
+            <!-- ============================================== -->
+            <!-- LEFT COLUMN: Customer & Itemized Products Table -->
+            <!-- ============================================== -->
+            <div class="col-12 col-xl-8">
+                
+                <!-- 1. Customer Selection Card -->
+                <div class="card-executive p-4 mb-4">
+                    <div class="d-flex align-items-center justify-content-between mb-3 border-bottom pb-2">
+                        <h6 class="fw-bold mb-0 text-pine d-flex align-items-center">
+                            <i class="bi bi-person-badge-fill text-primary me-2"></i>Customer Information
+                        </h6>
+                        <span class="badge bg-warning bg-opacity-25 text-dark border border-warning rounded-pill py-1 px-3" id="wholesaleStatusBadge" style="display: none;">
+                            <i class="bi bi-star-fill text-warning me-1"></i> Wholesale Rates Active
+                        </span>
+                    </div>
+
+                    <div class="row g-3">
+                        <div class="col-12 col-md-6">
+                            <label class="form-label small fw-semibold">Select Customer <span class="text-danger">*</span></label>
+                            <select name="customer_id" id="customerSelect" class="form-select" data-preselected="{{ preselected_customer_id }}">
+                                <option value="">👤 Walk-in Customer (Standard Retail)</option>
+                                {% for c in customers %}
+                                <option value="{{ c.id }}" 
+                                        data-name="{{ c.name }}"
+                                        data-mobile="{{ c.mobile }}"
+                                        data-address="{{ c.address }}"
+                                        data-gstin="{{ c.gstin }}"
+                                        data-is-wholesale="{% if c.customer_type == 'WHOLESALE' %}true{% else %}false{% endif %}"
+                                        {% if preselected_customer_id == c.id|stringformat:"s" %}selected{% endif %}>
+                                    {{ c.display_name }} ({{ c.mobile }}) {% if c.customer_type == 'WHOLESALE' %}⭐ WHOLESALE{% endif %}
+                                </option>
+                                {% endfor %}
+                            </select>
+                        </div>
+
+                        <div class="col-12 col-sm-6 col-md-3">
+                            <label class="form-label small fw-semibold">Customer Name</label>
+                            <input type="text" name="customer_name" id="customerNameInput" class="form-control" value="Walk-in Customer">
+                        </div>
+
+                        <div class="col-12 col-sm-6 col-md-3">
+                            <label class="form-label small fw-semibold">Phone / Mobile</label>
+                            <input type="text" name="customer_mobile" id="customerPhoneInput" class="form-control" placeholder="10-digit mobile">
+                        </div>
+
+                        <div class="col-12 col-md-8">
+                            <label class="form-label small fw-semibold">Billing Address</label>
+                            <input type="text" name="customer_address" id="customerAddressInput" class="form-control" placeholder="Shop / Site / Customer address">
+                        </div>
+
+                        <div class="col-12 col-md-4">
+                            <label class="form-label small fw-semibold">Customer GSTIN</label>
+                            <input type="text" name="customer_gstin" id="customerGstinInput" class="form-control" placeholder="e.g. 33AAAAA0000A1Z5">
+                        </div>
+                    </div>
+                </div>
+
+                <!-- 2. Invoice Line Items Table Card -->
+                <div class="card-executive p-4 mb-4">
+                    <div class="d-flex align-items-center justify-content-between mb-3 border-bottom pb-2">
+                        <div>
+                            <h6 class="fw-bold mb-0 text-pine d-flex align-items-center">
+                                <i class="bi bi-box-seam-fill text-primary me-2"></i>Invoice Items
+                            </h6>
+                            <small class="text-muted">Supports decimal measurements for wires, cables, and pipes</small>
+                        </div>
+                        <button type="button" class="btn btn-sm btn-primary rounded-pill px-3" id="addLineItemBtn">
+                            <i class="bi bi-plus-lg me-1"></i> Add Product Line
+                        </button>
+                    </div>
+
+                    <div class="table-responsive">
+                        <table class="table table-bordered align-middle small mb-0" id="invoiceItemsTable">
+                            <thead class="table-light text-muted text-uppercase" style="font-size: 0.76rem;">
+                                <tr>
+                                    <th style="min-width: 240px;">Product</th>
+                                    <th style="width: 130px;" class="text-center">Quantity</th>
+                                    <th style="width: 120px;" class="text-center">Rate / Unit (₹)</th>
+                                    <th style="width: 90px;" class="text-center">GST %</th>
+                                    <th style="width: 130px;" class="text-end">Line Total (₹)</th>
+                                    <th style="width: 40px;"></th>
+                                </tr>
+                            </thead>
+                            <tbody id="invoiceTableBody">
+                                <!-- Populated dynamically by JS -->
+                            </tbody>
+                        </table>
+                    </div>
+
+                    <div class="mt-3 text-muted small d-flex justify-content-between align-items-center">
+                        <span><i class="bi bi-lightbulb me-1 text-warning"></i>Tip: Changing a customer to Wholesale automatically recalibrates item rates.</span>
+                        <button type="button" class="btn btn-link btn-sm text-decoration-none p-0 text-primary fw-semibold" id="addAnotherLineBtn">
+                            + Add another row
+                        </button>
+                    </div>
+                </div>
+
+                <!-- 3. Notes & Terms -->
+                <div class="card-executive p-4 mb-4">
+                    <h6 class="fw-bold mb-2 text-pine small text-uppercase">
+                        <i class="bi bi-card-text text-primary me-2"></i>Invoice Notes & Terms
+                    </h6>
+                    <textarea name="notes" class="form-control" rows="2" placeholder="e.g. Goods once sold will not be taken back without original bill. Warranty claims handled by manufacturer."></textarea>
+                </div>
+            </div>
+
+            <!-- ============================================== -->
+            <!-- RIGHT COLUMN: Financial Summary & Payment      -->
+            <!-- ============================================== -->
+            <div class="col-12 col-xl-4">
+                
+                <!-- Financial Breakdown Card -->
+                <div class="card-executive p-4 mb-4">
+                    <h6 class="fw-bold mb-3 border-bottom pb-2 text-pine">
+                        <i class="bi bi-cash-stack text-primary me-2"></i>Invoice Financials
+                    </h6>
+
+                    <div class="d-flex justify-content-between mb-2 small text-muted">
+                        <span>Subtotal (Excl. Tax):</span>
+                        <strong class="text-dark" id="invSubtotalDisplay">₹0.00</strong>
+                    </div>
+
+                    <!-- Discount Section -->
+                    <div class="p-2 rounded bg-light border mb-2">
+                        <div class="d-flex align-items-center justify-content-between gap-2 mb-1">
+                            <span class="small fw-semibold text-muted">Bill Discount:</span>
+                            <div class="d-flex gap-1" style="max-width: 170px;">
+                                <select name="discount_type" id="invDiscountType" class="form-select form-select-sm py-0 px-2" style="width: 85px;">
+                                    <option value="FIXED">₹ Fixed</option>
+                                    <option value="PERCENTAGE">% Off</option>
+                                </select>
+                                <input type="number" name="discount_rate" id="invDiscountRate" class="form-control form-control-sm text-end fw-bold" value="0.00" step="0.01" min="0">
+                            </div>
+                        </div>
+                        <div class="d-flex justify-content-between small">
+                            <span class="text-muted">Discount Deducted:</span>
+                            <strong class="text-danger" id="invDiscountDisplay">-₹0.00</strong>
+                        </div>
+                    </div>
+
+                    <div class="d-flex justify-content-between mb-2 small text-muted">
+                        <span>GST Tax Amount:</span>
+                        <strong class="text-secondary" id="invTaxDisplay">+₹0.00</strong>
+                    </div>
+
+                    <div class="d-flex justify-content-between mb-3 small text-muted">
+                        <span>Round Off:</span>
+                        <span id="invRoundOffDisplay">₹0.00</span>
+                    </div>
+
+                    <!-- Net Grand Total Banner -->
+                    <div class="p-3 rounded-4 mb-3 d-flex justify-content-between align-items-center shadow-sm"
+                         style="background-color: var(--pine-primary); color: #ffffff;">
+                        <div>
+                            <span class="small text-uppercase opacity-75 fw-bold d-block" style="letter-spacing: 0.5px;">Net Grand Total</span>
+                            <h3 class="mb-0 fw-bold" id="invGrandTotalDisplay">₹0.00</h3>
+                        </div>
+                        <i class="bi bi-receipt fs-1 opacity-25"></i>
+                    </div>
+
+                    <!-- Payment Information -->
+                    <h6 class="fw-bold mb-2 text-pine small text-uppercase mt-4">Payment Settlement</h6>
+
+                    <div class="mb-3">
+                        <label class="form-label small fw-semibold text-muted mb-1">Payment Method <span class="text-danger">*</span></label>
+                        <select name="payment_method" id="invPaymentMethod" class="form-select fw-semibold">
+                            <option value="CASH">💵 Cash</option>
+                            <option value="UPI">📱 UPI (GPay / PhonePe / Paytm)</option>
+                            <option value="CARD">💳 Debit / Credit Card</option>
+                            <option value="NET_BANKING">🏦 Net Banking</option>
+                            <option value="CHEQUE">📑 Cheque</option>
+                            <option value="CREDIT">⏳ Store Credit (Pay Later)</option>
+                        </select>
+                    </div>
+
+                    <div class="mb-3">
+                        <div class="d-flex justify-content-between align-items-center mb-1">
+                            <label class="form-label small fw-semibold text-muted mb-0">Amount Received (₹)</label>
+                            <button type="button" class="btn btn-link btn-sm text-decoration-none p-0 fw-semibold" id="invQuickExactBtn">
+                                Exact Amount
+                            </button>
+                        </div>
+                        <div class="input-group">
+                            <span class="input-group-text bg-white">₹</span>
+                            <input type="number" name="paid_amount" id="invPaidAmount" step="0.01" class="form-control fw-bold fs-6" placeholder="0.00">
+                        </div>
+                    </div>
+
+                    <div class="mb-3">
+                        <label class="form-label small fw-semibold text-muted mb-1">UPI Ref / Cheque / UTR No.</label>
+                        <input type="text" name="payment_reference" class="form-control form-control-sm" placeholder="Optional transaction reference">
+                    </div>
+
+                    <!-- Return Change and Balance Due -->
+                    <div class="d-flex justify-content-between p-2 rounded bg-light border mb-4 small">
+                        <span>Change to Return: <strong class="text-success ms-1" id="invChangeDisplay">₹0.00</strong></span>
+                        <span>Balance Due: <strong class="text-danger ms-1" id="invBalanceDisplay">₹0.00</strong></span>
+                    </div>
+
+                    <!-- Submit Button -->
+                    <div class="d-grid">
+                        <button type="submit" class="btn btn-pine-primary btn-lg fw-bold d-flex align-items-center justify-content-center gap-2 shadow" id="submitInvoiceBtn">
+                            <i class="bi bi-printer-fill fs-5"></i>
+                            <span>Generate & Save Tax Invoice</span>
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </form>
+</div>
+
+<!-- Dynamic Invoice Creation Script -->
+<script>
+(function() {
+    'use strict';
+
+    let products = [];
+    let isWholesaleMode = false;
+    let lineItems = []; // Array of { id, product, quantity, unit_price, discount_amount }
+
+    document.addEventListener('DOMContentLoaded', function() {
+        const rawJsonEl = document.getElementById('invoiceProductsJson');
+        if (rawJsonEl) {
+            try {
+                products = JSON.parse(rawJsonEl.textContent);
+            } catch(e) {
+                console.error("Failed to parse invoice products JSON", e);
+            }
+        }
+
+        initCustomerSelect();
+        initLineItemEvents();
+        initFinancialEvents();
+
+        // Add 1 default row to start
+        addLineItem();
+    });
+
+    /**
+     * Customer Selection & Wholesale Price Switching
+     */
+    function initCustomerSelect() {
+        const customerSelect = document.getElementById('customerSelect');
+        const customerNameInput = document.getElementById('customerNameInput');
+        const customerPhoneInput = document.getElementById('customerPhoneInput');
+        const customerAddressInput = document.getElementById('customerAddressInput');
+        const customerGstinInput = document.getElementById('customerGstinInput');
+        const wholesaleBadge = document.getElementById('wholesaleStatusBadge');
+        const wholesaleHidden = document.getElementById('isWholesaleBillHidden');
+
+        if (!customerSelect) return;
+
+        customerSelect.addEventListener('change', function() {
+            const opt = this.options[this.selectedIndex];
+            if (!opt || !opt.value) {
+                if (customerNameInput) customerNameInput.value = 'Walk-in Customer';
+                if (customerPhoneInput) customerPhoneInput.value = '';
+                if (customerAddressInput) customerAddressInput.value = '';
+                if (customerGstinInput) customerGstinInput.value = '';
+                isWholesaleMode = false;
+                if (wholesaleBadge) wholesaleBadge.style.display = 'none';
+                if (wholesaleHidden) wholesaleHidden.value = 'false';
+            } else {
+                const isWholesale = opt.getAttribute('data-is-wholesale') === 'true';
+                if (customerNameInput) customerNameInput.value = opt.getAttribute('data-name') || '';
+                if (customerPhoneInput) customerPhoneInput.value = opt.getAttribute('data-mobile') || '';
+                if (customerAddressInput) customerAddressInput.value = opt.getAttribute('data-address') || '';
+                if (customerGstinInput) customerGstinInput.value = opt.getAttribute('data-gstin') || '';
+                isWholesaleMode = isWholesale;
+                if (wholesaleBadge) wholesaleBadge.style.display = isWholesaleMode ? 'inline-block' : 'none';
+                if (wholesaleHidden) wholesaleHidden.value = isWholesaleMode ? 'true' : 'false';
+            }
+            recalibrateRates();
+        });
+
+        // Trigger on initial preselection
+        const preselectedId = customerSelect.getAttribute('data-preselected');
+        if (preselectedId) {
+            customerSelect.value = preselectedId;
+            customerSelect.dispatchEvent(new Event('change'));
+        }
+    }
+
+    /**
+     * Recalibrate rates when wholesale status changes
+     */
+    function recalibrateRates() {
+        lineItems.forEach(item => {
+            if (item.product) {
+                item.unit_price = isWholesaleMode ? item.product.wholesale_price : item.product.retail_price;
+            }
+        });
+        renderTableRows();
+    }
+
+    /**
+     * Add new line item row
+     */
+    function addLineItem(defaultProductId = '') {
+        const newItem = {
+            rowId: Date.now() + Math.random(),
+            product: null,
+            quantity: 1.0,
+            unit_price: 0.0,
+            discount_amount: 0.0
+        };
+
+        if (defaultProductId) {
+            const p = products.find(x => x.id.toString() === defaultProductId.toString());
+            if (p) {
+                newItem.product = p;
+                newItem.unit_price = isWholesaleMode ? p.wholesale_price : p.retail_price;
+            }
+        }
+
+        lineItems.push(newItem);
+        renderTableRows();
+    }
+
+    /**
+     * Render line item rows in table
+     */
+    function renderTableRows() {
+        const tbody = document.getElementById('invoiceTableBody');
+        if (!tbody) return;
+
+        if (lineItems.length === 0) {
+            tbody.innerHTML = `
+                <tr id="emptyRow">
+                    <td colspan="6" class="text-center py-4 text-muted">
+                        No products added. Click <strong>"Add Product Line"</strong> to begin.
+                    </td>
+                </tr>
+            `;
+            updateFinancials();
+            return;
+        }
+
+        tbody.innerHTML = '';
+
+        lineItems.forEach((item, index) => {
+            const tr = document.createElement('tr');
+            tr.className = 'align-middle';
+
+            const p = item.product;
+            const lineSubtotal = (item.quantity * item.unit_price) - item.discount_amount;
+            const lineGst = p ? (lineSubtotal * p.gst_percentage) / 100 : 0.0;
+            const lineTotal = lineSubtotal + lineGst;
+
+            // Build product select options
+            let productOptions = `<option value="">-- Choose Product --</option>`;
+            products.forEach(prod => {
+                const isSelected = p && p.id === prod.id;
+                productOptions += `
+                    <option value="${prod.id}" ${isSelected ? 'selected' : ''}>
+                        ${prod.code} &bull; ${prod.name} (${prod.stock} ${prod.unit} left)
+                    </option>
+                `;
+            });
+
+            tr.innerHTML = `
+                <td>
+                    <select class="form-select form-select-sm inv-product-select" data-index="${index}">
+                        ${productOptions}
+                    </select>
+                    ${p ? `
+                        <div class="mt-1 d-flex align-items-center gap-2" style="font-size: 0.72rem;">
+                            <span class="badge bg-light text-dark border">${p.unit}</span>
+                            <span class="${p.stock < item.quantity ? 'text-danger fw-bold' : 'text-success'}">
+                                Available: ${p.stock} ${p.unit}
+                            </span>
+                        </div>
+                    ` : ''}
+                </td>
+                <td style="width: 130px;">
+                    <div class="input-group input-group-sm">
+                        <input type="number" 
+                               step="${p && p.is_cut_to_length ? '0.1' : '1'}" 
+                               min="${p && p.is_cut_to_length ? '0.1' : '1'}" 
+                               max="${p ? p.stock : ''}" 
+                               class="form-control form-control-sm text-center fw-bold inv-qty-input" 
+                               value="${item.quantity}" 
+                               data-index="${index}" 
+                               ${!p ? 'disabled' : ''}>
+                        <span class="input-group-text px-1 small">${p ? p.unit : ''}</span>
+                    </div>
+                </td>
+                <td style="width: 120px;">
+                    <div class="input-group input-group-sm">
+                        <span class="input-group-text px-1">₹</span>
+                        <input type="number" 
+                               step="0.01" 
+                               min="0" 
+                               class="form-control form-control-sm text-end inv-price-input" 
+                               value="${item.unit_price.toFixed(2)}" 
+                               data-index="${index}" 
+                               ${!p ? 'disabled' : ''}>
+                    </div>
+                </td>
+                <td style="width: 90px;" class="text-center">
+                    <span class="badge bg-light text-dark border">${p ? p.gst_percentage + '%' : '-'}</span>
+                </td>
+                <td style="width: 130px;" class="text-end fw-bold text-pine">
+                    ₹${lineTotal.toFixed(2)}
+                </td>
+                <td style="width: 40px;" class="text-center">
+                    <button type="button" class="btn btn-sm btn-link text-danger p-0 inv-remove-row-btn" data-index="${index}" title="Remove line">
+                        <i class="bi bi-x-circle fs-5"></i>
+                    </button>
+                </td>
+            `;
+
+            tbody.appendChild(tr);
+        });
+
+        attachRowEvents(tbody);
+        updateFinancials();
+    }
+
+    /**
+     * Attach event listeners to dynamic table rows
+     */
+    function attachRowEvents(tbody) {
+        // Product Selection Change
+        tbody.querySelectorAll('.inv-product-select').forEach(select => {
+            select.addEventListener('change', function() {
+                const idx = parseInt(this.getAttribute('data-index'), 10);
+                const prodId = this.value;
+                if (!prodId) {
+                    lineItems[idx].product = null;
+                    lineItems[idx].unit_price = 0.0;
+                } else {
+                    const prod = products.find(p => p.id.toString() === prodId.toString());
+                    if (prod) {
+                        lineItems[idx].product = prod;
+                        lineItems[idx].unit_price = isWholesaleMode ? prod.wholesale_price : prod.retail_price;
+                        lineItems[idx].quantity = 1.0;
+                    }
+                }
+                renderTableRows();
+            });
+        });
+
+        // Quantity Input Change
+        tbody.querySelectorAll('.inv-qty-input').forEach(input => {
+            input.addEventListener('input', function() {
+                const idx = parseInt(this.getAttribute('data-index'), 10);
+                let val = parseFloat(this.value);
+                const item = lineItems[idx];
+                if (!item || !item.product) return;
+
+                if (isNaN(val) || val <= 0) val = item.product.is_cut_to_length ? 0.1 : 1.0;
+                if (val > item.product.stock) {
+                    alert(`Maximum available stock for ${item.product.name} is ${item.product.stock} ${item.product.unit}!`);
+                    val = item.product.stock;
+                    this.value = val;
+                }
+                item.quantity = val;
+                renderTableRows();
+            });
+        });
+
+        // Price Input Change
+        tbody.querySelectorAll('.inv-price-input').forEach(input => {
+            input.addEventListener('input', function() {
+                const idx = parseInt(this.getAttribute('data-index'), 10);
+                let val = parseFloat(this.value);
+                if (isNaN(val) || val < 0) val = 0.0;
+                if (lineItems[idx]) {
+                    lineItems[idx].unit_price = val;
+                }
+                updateFinancials();
+            });
+        });
+
+        // Remove Row Button
+        tbody.querySelectorAll('.inv-remove-row-btn').forEach(btn => {
+            btn.addEventListener('click', function() {
+                const idx = parseInt(this.getAttribute('data-index'), 10);
+                lineItems.splice(idx, 1);
+                renderTableRows();
+            });
+        });
+    }
+
+    /**
+     * Compute Totals, GST, Round-Off and Balance
+     */
+    function updateFinancials() {
+        let subtotal = 0.0;
+        let totalGst = 0.0;
+
+        lineItems.forEach(item => {
+            if (item.product) {
+                const lineSub = (item.quantity * item.unit_price) - item.discount_amount;
+                const lineTax = (lineSub * item.product.gst_percentage) / 100;
+                subtotal += lineSub;
+                totalGst += lineTax;
+            }
+        });
+
+        const discTypeEl = document.getElementById('invDiscountType');
+        const discRateEl = document.getElementById('invDiscountRate');
+        const discType = discTypeEl ? discTypeEl.value : 'FIXED';
+        const discRate = discRateEl ? parseFloat(discRateEl.value) || 0 : 0;
+
+        let totalDiscount = 0.0;
+        if (discType === 'PERCENTAGE') {
+            totalDiscount = (subtotal * discRate) / 100;
+        } else {
+            totalDiscount = discRate;
+        }
+        if (totalDiscount > subtotal) totalDiscount = subtotal;
+
+        const taxableAmount = Math.max(0, subtotal - totalDiscount);
+        const grossTotal = taxableAmount + totalGst;
+        const finalAmount = Math.round(grossTotal);
+        const roundOff = finalAmount - grossTotal;
+
+        // Update Display Labels
+        const subtotalEl = document.getElementById('invSubtotalDisplay');
+        const discountEl = document.getElementById('invDiscountDisplay');
+        const taxEl = document.getElementById('invTaxDisplay');
+        const roundOffEl = document.getElementById('invRoundOffDisplay');
+        const grandTotalEl = document.getElementById('invGrandTotalDisplay');
+        const paidInput = document.getElementById('invPaidAmount');
+        const changeDisplay = document.getElementById('invChangeDisplay');
+        const balanceDisplay = document.getElementById('invBalanceDisplay');
+
+        if (subtotalEl) subtotalEl.textContent = `₹${subtotal.toFixed(2)}`;
+        if (discountEl) discountEl.textContent = `-₹${totalDiscount.toFixed(2)}`;
+        if (taxEl) taxEl.textContent = `+₹${totalGst.toFixed(2)}`;
+        if (roundOffEl) roundOffEl.textContent = `₹${roundOff.toFixed(2)}`;
+        if (grandTotalEl) grandTotalEl.textContent = `₹${finalAmount.toFixed(2)}`;
+
+        // Payment Calculation
+        const payMethod = document.getElementById('invPaymentMethod');
+        const mode = payMethod ? payMethod.value : 'CASH';
+
+        let paid = 0.0;
+        if (paidInput) {
+            paid = parseFloat(paidInput.value);
+            if (isNaN(paid)) {
+                paid = (mode === 'CREDIT') ? 0.0 : finalAmount;
+            }
+        }
+
+        let change = 0.0;
+        let balanceDue = 0.0;
+
+        if (paid >= finalAmount) {
+            change = paid - finalAmount;
+            balanceDue = 0.0;
+        } else {
+            change = 0.0;
+            balanceDue = finalAmount - paid;
+        }
+
+        if (changeDisplay) changeDisplay.textContent = `₹${change.toFixed(2)}`;
+        if (balanceDisplay) balanceDisplay.textContent = `₹${balanceDue.toFixed(2)}`;
+
+        // Sync hidden form payload
+        const payloadInput = document.getElementById('invoiceItemsPayload');
+        if (payloadInput) {
+            const validItems = lineItems
+                .filter(item => item.product !== null && item.quantity > 0)
+                .map(item => ({
+                    product_id: item.product.id,
+                    quantity: item.quantity,
+                    unit_price: item.unit_price,
+                    discount_amount: item.discount_amount
+                }));
+            payloadInput.value = JSON.stringify(validItems);
+        }
+    }
+
+    function initLineItemEvents() {
+        const addBtn = document.getElementById('addLineItemBtn');
+        const addAnotherBtn = document.getElementById('addAnotherLineBtn');
+
+        if (addBtn) addBtn.addEventListener('click', () => addLineItem());
+        if (addAnotherBtn) addAnotherBtn.addEventListener('click', () => addLineItem());
+    }
+
+    function initFinancialEvents() {
+        const discType = document.getElementById('invDiscountType');
+        const discRate = document.getElementById('invDiscountRate');
+        const payMethod = document.getElementById('invPaymentMethod');
+        const paidAmount = document.getElementById('invPaidAmount');
+        const quickExactBtn = document.getElementById('invQuickExactBtn');
+
+        if (discType) discType.addEventListener('change', updateFinancials);
+        if (discRate) discRate.addEventListener('input', updateFinancials);
+
+        if (payMethod) {
+            payMethod.addEventListener('change', function() {
+                const grandTotalEl = document.getElementById('invGrandTotalDisplay');
+                const grandVal = grandTotalEl ? parseFloat(grandTotalEl.textContent.replace('₹', '')) || 0 : 0;
+                if (this.value === 'CREDIT') {
+                    if (paidAmount) paidAmount.value = '0.00';
+                } else {
+                    if (paidAmount && (!paidAmount.value || parseFloat(paidAmount.value) === 0)) {
+                        paidAmount.value = grandVal.toFixed(2);
+                    }
+                }
+                updateFinancials();
+            });
+        }
+
+        if (paidAmount) paidAmount.addEventListener('input', updateFinancials);
+
+        if (quickExactBtn) {
+            quickExactBtn.addEventListener('click', function() {
+                const grandTotalEl = document.getElementById('invGrandTotalDisplay');
+                const grandVal = grandTotalEl ? parseFloat(grandTotalEl.textContent.replace('₹', '')) || 0 : 0;
+                if (paidAmount) {
+                    paidAmount.value = grandVal.toFixed(2);
+                    updateFinancials();
+                }
+            });
+        }
+
+        // Form Submission Validation
+        const form = document.getElementById('invoiceCreateForm');
+        if (form) {
+            form.addEventListener('submit', function(e) {
+                const validItems = lineItems.filter(item => item.product !== null && item.quantity > 0);
+                if (validItems.length === 0) {
+                    e.preventDefault();
+                    alert("Please select at least one valid product for this invoice!");
+                    return false;
+                }
+                return true;
+            });
+        }
+    }
+
+})();
+</script>
+{% endblock %}

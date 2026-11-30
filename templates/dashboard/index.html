@@ -1,0 +1,353 @@
+{% extends 'base.html' %}
+{% load humanize %}
+
+{% block title %}Dashboard & Analytics{% endblock %}
+
+{% block content %}
+<div class="container-fluid px-0">
+
+    <!-- Top Greeting Banner (Matching reference image) -->
+    <div class="d-flex flex-column flex-md-row justify-content-between align-items-md-center mb-4">
+        <div>
+            <h2 class="fw-bold mb-1" style="color: var(--pine-primary); letter-spacing: -0.5px;">
+                <span id="dynamicGreeting">Welcome</span>, {{ request.user.first_name|default:request.user.username }}!
+            </h2>
+            <p class="text-muted small mb-0">Overview of today's electrical shop sales, inventory standing, and customer credit ledger.</p>
+        </div>
+        <div class="mt-3 mt-md-0 d-flex gap-2">
+            <a href="{% url 'billing:pos' %}" class="btn btn-pine-primary d-flex align-items-center gap-2">
+                <i class="bi bi-cart-plus-fill"></i> New POS Sale
+            </a>
+            <a href="{% url 'products:product_create' %}" class="btn btn-white bg-white border d-flex align-items-center gap-2 rounded-pill px-3 shadow-sm">
+                <i class="bi bi-plus-lg"></i> Add Product
+            </a>
+        </div>
+    </div>
+
+    <!-- Section Title & Filter Dropdown (Matches reference) -->
+    <div class="d-flex justify-content-between align-items-center mb-3">
+        <h5 class="fw-bold mb-0" style="color: var(--pine-primary);">Store Sales Results</h5>
+        <div class="dropdown">
+            <button class="btn btn-white bg-white border btn-sm rounded-pill px-3 dropdown-toggle shadow-sm" type="button" data-bs-toggle="dropdown">
+                <i class="bi bi-calendar3 me-1"></i> This Month
+            </button>
+            <ul class="dropdown-menu dropdown-menu-end shadow-sm border-0 rounded-4">
+                <li><a class="dropdown-item small" href="{% url 'reports:sales_report' %}?preset=today">Today</a></li>
+                <li><a class="dropdown-item small" href="{% url 'reports:sales_report' %}?preset=this_week">This Week</a></li>
+                <li><a class="dropdown-item small" href="{% url 'reports:sales_report' %}?preset=this_month">This Month</a></li>
+                <li><a class="dropdown-item small" href="{% url 'reports:sales_report' %}?preset=this_year">This Year</a></li>
+            </ul>
+        </div>
+    </div>
+
+    <!-- 4 Pastel KPI Cards (Directly matching the 4 pastel colored cards from the reference image) -->
+    <div class="row g-3 mb-4">
+        <!-- 1. Mint Card: Today's Sales -->
+        <div class="col-12 col-sm-6 col-xl-3">
+            <div class="pastel-kpi-card card-mint">
+                <div class="d-flex justify-content-between align-items-center">
+                    <span class="pastel-label">Today's Sales</span>
+                    <i class="bi bi-three-dots"></i>
+                </div>
+                <div class="pastel-value">{{ shop.currency_symbol }}{{ today_sales|floatformat:2|intcomma }}</div>
+                <div class="d-flex justify-content-between align-items-center">
+                    <span class="pastel-footer-badge text-success">
+                        <i class="bi bi-arrow-up-right"></i> +{{ today_invoice_count }} bills today
+                    </span>
+                    <!-- Mini visual bars mimicking reference image -->
+                    <div class="d-flex align-items-end gap-1" style="height: 22px;">
+                        <span style="width: 4px; height: 10px; background: rgba(27, 67, 50, 0.35); border-radius: 2px;"></span>
+                        <span style="width: 4px; height: 16px; background: rgba(27, 67, 50, 0.5); border-radius: 2px;"></span>
+                        <span style="width: 4px; height: 22px; background: rgba(27, 67, 50, 0.85); border-radius: 2px;"></span>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- 2. Teal Card: Available Products & Categories -->
+        <div class="col-12 col-sm-6 col-xl-3">
+            <div class="pastel-kpi-card card-teal">
+                <div class="d-flex justify-content-between align-items-center">
+                    <span class="pastel-label">Active Catalog</span>
+                    <i class="bi bi-three-dots"></i>
+                </div>
+                <div class="pastel-value">{{ total_products_count }} <span style="font-size: 1rem; font-weight: 600;">Items</span></div>
+                <div class="d-flex justify-content-between align-items-center">
+                    <span class="pastel-footer-badge" style="color: var(--pastel-teal-dark);">
+                        <i class="bi bi-check2-circle"></i> Stock Val: {{ shop.currency_symbol }}{{ total_stock_value|floatformat:0|intcomma }}
+                    </span>
+                    <div class="d-flex align-items-end gap-1" style="height: 22px;">
+                        <span style="width: 4px; height: 14px; background: rgba(15, 76, 92, 0.35); border-radius: 2px;"></span>
+                        <span style="width: 4px; height: 20px; background: rgba(15, 76, 92, 0.65); border-radius: 2px;"></span>
+                        <span style="width: 4px; height: 12px; background: rgba(15, 76, 92, 0.85); border-radius: 2px;"></span>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- 3. Rose Card: Stock Alerts (Critical & Out) -->
+        <div class="col-12 col-sm-6 col-xl-3">
+            <div class="pastel-kpi-card card-rose">
+                <div class="d-flex justify-content-between align-items-center">
+                    <span class="pastel-label">Critical Stock Alerts</span>
+                    <i class="bi bi-three-dots"></i>
+                </div>
+                <div class="pastel-value">{{ low_stock_count }} <span style="font-size: 1rem; font-weight: 600;">Low ({{ out_of_stock_count }} Out)</span></div>
+                <div class="d-flex justify-content-between align-items-center">
+                    <span class="pastel-footer-badge" style="color: var(--pastel-rose-dark);">
+                        <i class="bi bi-exclamation-triangle-fill"></i> Immediate Reorder
+                    </span>
+                    <div class="d-flex align-items-end gap-1" style="height: 22px;">
+                        <span style="width: 4px; height: 18px; background: rgba(155, 34, 38, 0.4); border-radius: 2px;"></span>
+                        <span style="width: 4px; height: 12px; background: rgba(155, 34, 38, 0.6); border-radius: 2px;"></span>
+                        <span style="width: 4px; height: 22px; background: rgba(155, 34, 38, 0.9); border-radius: 2px;"></span>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- 4. Lavender/Amber Card: Pending Customer Dues -->
+        <div class="col-12 col-sm-6 col-xl-3">
+            <div class="pastel-kpi-card card-lavender">
+                <div class="d-flex justify-content-between align-items-center">
+                    <span class="pastel-label">Customer Dues (Credit)</span>
+                    <i class="bi bi-three-dots"></i>
+                </div>
+                <div class="pastel-value">{{ shop.currency_symbol }}{{ pending_payment_amount|floatformat:2|intcomma }}</div>
+                <div class="d-flex justify-content-between align-items-center">
+                    <span class="pastel-footer-badge" style="color: var(--pastel-lavender-dark);">
+                        <i class="bi bi-wallet2"></i> {{ pending_invoices_count }} Unpaid Bills
+                    </span>
+                    <div class="d-flex align-items-end gap-1" style="height: 22px;">
+                        <span style="width: 4px; height: 8px; background: rgba(91, 33, 182, 0.35); border-radius: 2px;"></span>
+                        <span style="width: 4px; height: 15px; background: rgba(91, 33, 182, 0.55); border-radius: 2px;"></span>
+                        <span style="width: 4px; height: 20px; background: rgba(91, 33, 182, 0.85); border-radius: 2px;"></span>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Charts Row: Exactly matching the Graph Report (Donut) & Total Sales Overview (Bar) in reference -->
+    <div class="row g-3 mb-4">
+        <!-- Left: Graph Report Donut (Matching Reference Donut with Central Total) -->
+        <div class="col-12 col-lg-5">
+            <div class="card-executive h-100">
+                <div class="card-header-executive">
+                    <h6 class="mb-0 fw-bold">Sales & Margin Distribution</h6>
+                    <i class="bi bi-three-dots text-muted"></i>
+                </div>
+                <div class="position-relative d-flex align-items-center justify-content-center" style="height: 240px;">
+                    <canvas id="categoryDonutChart"></canvas>
+                    <div class="position-absolute text-center" style="pointer-events: none;">
+                        <small class="text-muted d-block" style="font-size: 0.72rem;">Total Revenue</small>
+                        <span class="fw-bold fs-5" style="color: var(--pine-primary);">{{ shop.currency_symbol }}{{ total_sales|floatformat:0|intcomma }}</span>
+                    </div>
+                </div>
+                <div class="d-flex justify-content-center gap-3 mt-3 pt-2 border-top small text-muted">
+                    <span><i class="bi bi-circle-fill text-success me-1"></i> Revenue</span>
+                    <span><i class="bi bi-circle-fill text-primary me-1"></i> Profit ({{ shop.currency_symbol }}{{ gross_profit|floatformat:0|intcomma }})</span>
+                    <span><i class="bi bi-circle-fill text-warning me-1"></i> Due Credit</span>
+                </div>
+            </div>
+        </div>
+
+        <!-- Right: Total Sales Overview Capsule Bar Chart (Matching Reference) -->
+        <div class="col-12 col-lg-7">
+            <div class="card-executive h-100">
+                <div class="card-header-executive">
+                    <h6 class="mb-0 fw-bold">Total Sales Overview (Daily Trend)</h6>
+                    <span class="badge-pine-pill">Last 7 Days</span>
+                </div>
+                <div style="height: 260px;">
+                    <canvas id="salesOverviewBarChart"></canvas>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Bottom: Recent Sales List (Matches reference table container) -->
+    <div class="card-executive">
+        <div class="d-flex flex-column flex-sm-row justify-content-between align-items-sm-center pb-3 mb-3 border-bottom">
+            <h5 class="fw-bold mb-2 mb-sm-0" style="color: var(--pine-primary);">Recent Sales List</h5>
+            <div class="d-flex align-items-center gap-2">
+                <a href="{% url 'billing:invoice_list' %}" class="btn btn-sm btn-white bg-white border rounded-pill px-3 shadow-sm">
+                    View All Invoices
+                </a>
+                <a href="{% url 'billing:pos' %}" class="btn btn-sm btn-pine-primary">
+                    <i class="bi bi-plus-lg me-1"></i> New Bill
+                </a>
+            </div>
+        </div>
+
+        <div class="table-responsive">
+            <table class="table table-executive align-middle mb-0">
+                <thead>
+                    <tr>
+                        <th>Invoice No.</th>
+                        <th>Customer</th>
+                        <th>Payment Mode</th>
+                        <th>Amount</th>
+                        <th>Status</th>
+                        <th class="text-end">Actions</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for inv in recent_invoices %}
+                    <tr>
+                        <td>
+                            <a href="{% url 'billing:invoice_detail' inv.id %}" class="fw-bold text-decoration-none" style="color: var(--pine-primary);">
+                                {{ inv.invoice_number }}
+                            </a>
+                            <div class="small text-muted" style="font-size: 0.72rem;">{{ inv.invoice_date|date:"d M Y, h:i A" }}</div>
+                        </td>
+                        <td>
+                            <div class="fw-semibold">{{ inv.customer_name }}</div>
+                            <small class="text-muted">{{ inv.customer_mobile|default:"Walk-in" }}</small>
+                            {% if inv.is_wholesale_bill %}
+                            <span class="badge bg-info text-dark rounded-pill" style="font-size: 0.65rem;">Wholesale</span>
+                            {% endif %}
+                        </td>
+                        <td><span class="badge bg-light text-dark border rounded-pill px-2 py-1">{{ inv.get_payment_method_display }}</span></td>
+                        <td class="fw-bold" style="color: var(--pine-primary);">{{ shop.currency_symbol }}{{ inv.final_amount|floatformat:2|intcomma }}</td>
+                        <td>
+                            {% if inv.payment_status == 'PAID' %}
+                            <span class="badge bg-success rounded-pill px-2 py-1">Paid</span>
+                            {% elif inv.payment_status == 'PARTIALLY_PAID' %}
+                            <span class="badge bg-warning text-dark rounded-pill px-2 py-1">Partial</span>
+                            {% else %}
+                            <span class="badge bg-danger rounded-pill px-2 py-1">Unpaid</span>
+                            {% endif %}
+                        </td>
+                        <td class="text-end">
+                            <div class="btn-group btn-group-sm">
+                                <a href="{% url 'billing:invoice_detail' inv.id %}" class="btn btn-light border rounded-pill px-2 me-1" title="View Bill">
+                                    <i class="bi bi-eye"></i>
+                                </a>
+                                <a href="{% url 'billing:invoice_print_thermal' inv.id %}" target="_blank" class="btn btn-light border rounded-pill px-2 me-1" title="Thermal Print">
+                                    <i class="bi bi-printer"></i>
+                                </a>
+                                <a href="{% url 'billing:invoice_pdf' inv.id %}" class="btn btn-light border rounded-pill px-2 text-danger" title="Download PDF">
+                                    <i class="bi bi-file-earmark-pdf"></i>
+                                </a>
+                            </div>
+                        </td>
+                    </tr>
+                    {% empty %}
+                    <tr>
+                        <td colspan="6" class="text-center py-4 text-muted">
+                            No invoices generated yet. Start with "New Sale (POS)"!
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+document.addEventListener('DOMContentLoaded', function() {
+    // 1. Donut Chart (Sales & Margin Mix in Pastel Colors)
+    const donutCtx = document.getElementById('categoryDonutChart');
+    if (donutCtx) {
+        new Chart(donutCtx, {
+            type: 'doughnut',
+            data: {
+                labels: ['Revenue', 'Gross Profit', 'Due Credit', 'Purchases'],
+                datasets: [{
+                    data: [
+                        {{ total_sales|floatformat:0|default:100 }},
+                        {{ gross_profit|floatformat:0|default:40 }},
+                        {{ pending_payment_amount|floatformat:0|default:15 }},
+                        {{ total_stock_value|floatformat:0|default:60 }}
+                    ],
+                    backgroundColor: [
+                        '#a7f3d0', // Pastel Mint
+                        '#bae6fd', // Pastel Sky
+                        '#fecdd3', // Pastel Rose
+                        '#fef08a'  // Pastel Yellow
+                    ],
+                    borderWidth: 3,
+                    borderColor: '#ffffff',
+                    hoverOffset: 6
+                }]
+            },
+            options: {
+                responsive: true,
+                maintainAspectRatio: false,
+                cutout: '72%',
+                plugins: {
+                    legend: { display: false },
+                    tooltip: {
+                        backgroundColor: '#0f3839',
+                        titleColor: '#ffffff',
+                        bodyColor: '#ffffff',
+                        cornerRadius: 10,
+                        padding: 10
+                    }
+                }
+            }
+        });
+    }
+
+    // 2. Bar Chart with Rounded Capsule Pill Bars (Matching Reference Image)
+    const barCtx = document.getElementById('salesOverviewBarChart');
+    if (barCtx) {
+        const dailyLabels = {{ daily_labels_json|safe }};
+        const dailyData = {{ daily_sales_json|safe }};
+
+        new Chart(barCtx, {
+            type: 'bar',
+            data: {
+                labels: dailyLabels,
+                datasets: [{
+                    label: 'Sales ({{ shop.currency_symbol }})',
+                    data: dailyData,
+                    backgroundColor: '#86efac', // Soft Pastel Mint
+                    hoverBackgroundColor: '#0f3839', // Deep Pine on Hover!
+                    borderRadius: 20, // Rounded Capsule Pill Bars
+                    borderSkipped: false,
+                    barPercentage: 0.55
+                }]
+            },
+            options: {
+                responsive: true,
+                maintainAspectRatio: false,
+                plugins: {
+                    legend: { display: false },
+                    tooltip: {
+                        backgroundColor: '#0f3839',
+                        titleColor: '#ffffff',
+                        bodyColor: '#ffffff',
+                        cornerRadius: 12,
+                        padding: 12,
+                        callbacks: {
+                            label: function(context) {
+                                return 'Sales: {{ shop.currency_symbol }}' + context.parsed.y.toLocaleString('en-IN');
+                            }
+                        }
+                    }
+                },
+                scales: {
+                    y: {
+                        beginAtZero: true,
+                        grid: { color: 'rgba(226, 236, 236, 0.7)' },
+                        ticks: {
+                            color: '#627b7c',
+                            callback: function(v) { return '{{ shop.currency_symbol }}' + v; }
+                        }
+                    },
+                    x: {
+                        grid: { display: false },
+                        ticks: { color: '#627b7c' }
+                    }
+                }
+            }
+        });
+    }
+});
+</script>
+{% endblock %}

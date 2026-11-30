@@ -1,0 +1,108 @@
+{% extends 'base.html' %}
+{% load humanize %}
+
+{% block title %}Receipt Voucher #{{ payment.receipt_number }}{% endblock %}
+
+{% block content %}
+<div class="container-fluid px-0">
+    <div class="d-flex align-items-center justify-content-between pb-3 mb-4 border-bottom">
+        <div>
+            <h3 class="fw-bold mb-1">Receipt Voucher #{{ payment.receipt_number }}</h3>
+            <p class="text-muted small mb-0">Recorded on {{ payment.payment_date|date:"l, d F Y" }} &bull; Logged by: {{ payment.recorded_by.username|default:"Admin" }}</p>
+        </div>
+        <div class="d-flex gap-2">
+            <button onclick="window.print()" class="btn btn-outline-dark no-print">
+                <i class="bi bi-printer me-1"></i> Print Voucher
+            </button>
+            <a href="{% url 'payments:payment_list' %}" class="btn btn-outline-secondary no-print">
+                <i class="bi bi-arrow-left me-1"></i> All Receipts
+            </a>
+        </div>
+    </div>
+
+    <div class="row justify-content-center">
+        <div class="col-12 col-md-8 col-lg-7">
+            <div class="card-custom p-4">
+                <!-- Header Voucher Banner -->
+                <div class="text-center pb-3 border-bottom mb-4">
+                    <h4 class="fw-bold text-primary mb-1">{{ shop.shop_name }}</h4>
+                    <p class="small text-muted mb-2">{{ shop.address }}, {{ shop.city }} &bull; Ph: {{ shop.phone_number }}</p>
+                    <div class="badge bg-primary fs-6 px-3 py-1">
+                        {% if payment.transaction_type == 'CUSTOMER_INWARD' %}
+                        MONEY RECEIPT VOUCHER
+                        {% else %}
+                        PAYMENT DISBURSEMENT VOUCHER
+                        {% endif %}
+                    </div>
+                </div>
+
+                <!-- Voucher Data -->
+                <div class="mb-4">
+                    <div class="d-flex justify-content-between mb-2">
+                        <span class="text-muted">Voucher Number:</span>
+                        <span class="fw-bold">{{ payment.receipt_number }}</span>
+                    </div>
+                    <div class="d-flex justify-content-between mb-2">
+                        <span class="text-muted">Transaction Date:</span>
+                        <span>{{ payment.payment_date|date:"d-m-Y" }}</span>
+                    </div>
+                    <div class="d-flex justify-content-between mb-2">
+                        <span class="text-muted">Party Name:</span>
+                        <span class="fw-bold">
+                            {% if payment.customer %}
+                            {{ payment.customer.display_name }} ({{ payment.customer.mobile }})
+                            {% elif payment.supplier %}
+                            {{ payment.supplier.name }} ({{ payment.supplier.mobile }})
+                            {% else %}
+                            General Account
+                            {% endif %}
+                        </span>
+                    </div>
+                    {% if payment.invoice %}
+                    <div class="d-flex justify-content-between mb-2">
+                        <span class="text-muted">Against Invoice:</span>
+                        <a href="{% url 'billing:invoice_detail' payment.invoice.id %}" class="fw-bold text-decoration-none">
+                            {{ payment.invoice.invoice_number }}
+                        </a>
+                    </div>
+                    {% endif %}
+                    <div class="d-flex justify-content-between mb-2">
+                        <span class="text-muted">Payment Mode:</span>
+                        <span class="badge bg-light text-dark border">{{ payment.get_payment_method_display }}</span>
+                    </div>
+                    {% if payment.transaction_reference %}
+                    <div class="d-flex justify-content-between mb-2">
+                        <span class="text-muted">Ref / UTR / Cheque:</span>
+                        <code>{{ payment.transaction_reference }}</code>
+                    </div>
+                    {% endif %}
+                    {% if payment.notes %}
+                    <div class="d-flex justify-content-between mb-2">
+                        <span class="text-muted">Remarks:</span>
+                        <span>{{ payment.notes }}</span>
+                    </div>
+                    {% endif %}
+                </div>
+
+                <!-- Total Amount Box -->
+                <div class="p-3 rounded bg-success bg-opacity-10 border border-success border-opacity-25 d-flex justify-content-between align-items-center mb-4">
+                    <span class="fw-bold text-success fs-5">AMOUNT RECEIVED / PAID:</span>
+                    <span class="fw-bold text-success fs-3">{{ shop.currency_symbol }}{{ payment.amount|floatformat:2|intcomma }}</span>
+                </div>
+
+                <!-- Signatures -->
+                <div class="row pt-4 border-top mt-5">
+                    <div class="col-6">
+                        <small class="text-muted d-block mb-4">Payer / Receiver Signature</small>
+                        <span>______________________</span>
+                    </div>
+                    <div class="col-6 text-end">
+                        <small class="text-muted d-block mb-4">For <strong>{{ shop.shop_name }}</strong></small>
+                        <span class="border-top pt-1 small fw-bold">Authorized Signatory</span>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

@@ -1,0 +1,147 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>Receipt - {{ invoice.invoice_number }}</title>
+    <style>
+        body {
+            font-family: 'Courier New', Courier, monospace;
+            font-size: 12px;
+            color: #000;
+            background: #fff;
+            margin: 0;
+            padding: 10px;
+        }
+        .receipt-container {
+            width: 76mm;
+            margin: 0 auto;
+        }
+        .text-center { text-align: center; }
+        .text-end { text-align: right; }
+        .fw-bold { font-weight: bold; }
+        .dashed-line {
+            border-top: 1px dashed #000;
+            margin: 6px 0;
+        }
+        table {
+            width: 100%;
+            border-collapse: collapse;
+        }
+        td, th {
+            padding: 3px 0;
+            vertical-align: top;
+        }
+        @media print {
+            .no-print { display: none !important; }
+            body { padding: 0; }
+        }
+    </style>
+</head>
+<body onload="window.print()">
+
+<div class="no-print" style="text-align: center; margin-bottom: 15px;">
+    <button onclick="window.print()" style="padding: 6px 14px; font-size: 13px; cursor: pointer;">
+        Print Receipt
+    </button>
+    <button onclick="window.close()" style="padding: 6px 14px; font-size: 13px; margin-left: 8px; cursor: pointer;">
+        Close
+    </button>
+</div>
+
+<div class="receipt-container">
+    <!-- Header -->
+    <div class="text-center">
+        <div class="fw-bold" style="font-size: 15px;">{{ shop.shop_name }}</div>
+        <div>{{ shop.tagline }}</div>
+        <div>{{ shop.address }}</div>
+        <div>Ph: {{ shop.phone_number }}</div>
+        <div>GSTIN: {{ shop.gstin|default:"N/A" }}</div>
+    </div>
+
+    <div class="dashed-line"></div>
+
+    <!-- Bill Meta -->
+    <div>
+        <div>Bill No: <strong>{{ invoice.invoice_number }}</strong></div>
+        <div>Date: {{ invoice.invoice_date|date:"d-m-Y h:i A" }}</div>
+        <div>Customer: {{ invoice.customer_name }}</div>
+        {% if invoice.customer_mobile %}<div>Phone: {{ invoice.customer_mobile }}</div>{% endif %}
+        <div>Mode: {{ invoice.get_payment_method_display }}</div>
+    </div>
+
+    <div class="dashed-line"></div>
+
+    <!-- Items -->
+    <table>
+        <thead>
+            <tr style="border-bottom: 1px dashed #000;">
+                <th style="text-align: left;">Item</th>
+                <th style="text-align: right;">Qty</th>
+                <th style="text-align: right;">Rate</th>
+                <th style="text-align: right;">Total</th>
+            </tr>
+        </thead>
+        <tbody>
+            {% for itm in invoice.items.all %}
+            <tr>
+                <td colspan="4" class="fw-bold">{{ itm.product_name }}</td>
+            </tr>
+            <tr>
+                <td style="color: #444; font-size: 10px;">{{ itm.unit }}</td>
+                <td class="text-end">{{ itm.quantity }}</td>
+                <td class="text-end">{{ itm.unit_price|floatformat:2 }}</td>
+                <td class="text-end fw-bold">{{ itm.total_amount|floatformat:2 }}</td>
+            </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+
+    <div class="dashed-line"></div>
+
+    <!-- Totals -->
+    <table>
+        <tr>
+            <td>Subtotal:</td>
+            <td class="text-end">₹ {{ invoice.subtotal|floatformat:2 }}</td>
+        </tr>
+        {% if invoice.discount_amount > 0 %}
+        <tr>
+            <td>Discount:</td>
+            <td class="text-end">-₹ {{ invoice.discount_amount|floatformat:2 }}</td>
+        </tr>
+        {% endif %}
+        <tr>
+            <td>GST Tax:</td>
+            <td class="text-end">+₹ {{ invoice.tax_amount|floatformat:2 }}</td>
+        </tr>
+        {% if invoice.round_off != 0 %}
+        <tr>
+            <td>Round Off:</td>
+            <td class="text-end">₹ {{ invoice.round_off|floatformat:2 }}</td>
+        </tr>
+        {% endif %}
+        <tr class="fw-bold" style="font-size: 14px;">
+            <td>NET AMOUNT:</td>
+            <td class="text-end">₹ {{ invoice.final_amount|floatformat:2 }}</td>
+        </tr>
+        <tr>
+            <td>Paid Amount:</td>
+            <td class="text-end">₹ {{ invoice.paid_amount|floatformat:2 }}</td>
+        </tr>
+        <tr>
+            <td>Balance Due:</td>
+            <td class="text-end">₹ {{ invoice.balance_amount|floatformat:2 }}</td>
+        </tr>
+    </table>
+
+    <div class="dashed-line"></div>
+
+    <!-- Footer Note -->
+    <div class="text-center" style="font-size: 10px;">
+        <div>{{ shop.receipt_footer_note }}</div>
+        <div style="margin-top: 4px;">*** THANK YOU! VISIT AGAIN ***</div>
+    </div>
+</div>
+
+</body>
+</html>

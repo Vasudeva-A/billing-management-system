@@ -1,0 +1,115 @@
+{% extends 'base.html' %}
+
+{% block title %}Shop Profile & POS Settings{% endblock %}
+
+{% block content %}
+<div class="container-fluid px-0">
+    <div class="d-flex align-items-center justify-content-between pb-3 mb-4 border-bottom">
+        <div>
+            <h3 class="fw-bold mb-1">Shop Profile & POS Configuration</h3>
+            <p class="text-muted small mb-0">Update store name, GSTIN, contact numbers, address, and printed receipt notices.</p>
+        </div>
+        <a href="{% url 'dashboard:index' %}" class="btn btn-outline-secondary">
+            <i class="bi bi-speedometer2 me-1"></i> Dashboard
+        </a>
+    </div>
+
+    <div class="row justify-content-center">
+        <div class="col-12 col-lg-8">
+            <div class="card-custom p-4">
+                <form method="post">
+                    {% csrf_token %}
+
+                    <h5 class="fw-bold mb-3 border-bottom pb-2 text-primary">
+                        <i class="bi bi-shop me-2"></i>Business Identity & Branding
+                    </h5>
+
+                    <div class="row g-3 mb-3">
+                        <div class="col-12 col-sm-8">
+                            <label for="{{ form.shop_name.id_for_label }}" class="form-label fw-semibold">Store / Enterprise Name <span class="text-danger">*</span></label>
+                            {{ form.shop_name }}
+                        </div>
+                        <div class="col-12 col-sm-4">
+                            <label for="{{ form.currency_symbol.id_for_label }}" class="form-label fw-semibold">Currency Symbol</label>
+                            {{ form.currency_symbol }}
+                        </div>
+                    </div>
+
+                    <div class="mb-3">
+                        <label for="{{ form.tagline.id_for_label }}" class="form-label fw-semibold">Business Tagline / Subtitle</label>
+                        {{ form.tagline }}
+                    </div>
+
+                    <div class="row g-3 mb-3">
+                        <div class="col-12 col-sm-6">
+                            <label for="{{ form.phone_number.id_for_label }}" class="form-label fw-semibold">Phone / WhatsApp Number <span class="text-danger">*</span></label>
+                            {{ form.phone_number }}
+                        </div>
+                        <div class="col-12 col-sm-6">
+                            <label for="{{ form.email.id_for_label }}" class="form-label fw-semibold">Billing Email</label>
+                            {{ form.email }}
+                        </div>
+                    </div>
+
+                    <div class="row g-3 mb-3">
+                        <div class="col-12 col-sm-6">
+                            <label for="{{ form.gstin.id_for_label }}" class="form-label fw-semibold">GSTIN Number</label>
+                            {{ form.gstin }}
+                        </div>
+                        <div class="col-12 col-sm-6">
+                            <label for="{{ form.invoice_prefix.id_for_label }}" class="form-label fw-semibold">Invoice Number Prefix</label>
+                            {{ form.invoice_prefix }}
+                        </div>
+                    </div>
+
+                    <div class="mb-3">
+                        <label for="{{ form.address.id_for_label }}" class="form-label fw-semibold">Shop Physical Address <span class="text-danger">*</span></label>
+                        {{ form.address }}
+                    </div>
+
+                    <div class="row g-3 mb-4">
+                        <div class="col-12 col-sm-4">
+                            <label for="{{ form.city.id_for_label }}" class="form-label fw-semibold">City</label>
+                            {{ form.city }}
+                        </div>
+                        <div class="col-12 col-sm-4">
+                            <label for="{{ form.state.id_for_label }}" class="form-label fw-semibold">State</label>
+                            {{ form.state }}
+                        </div>
+                        <div class="col-12 col-sm-4">
+                            <label for="{{ form.pincode.id_for_label }}" class="form-label fw-semibold">Postal PIN Code</label>
+                            {{ form.pincode }}
+                        </div>
+                    </div>
+
+                    <h5 class="fw-bold mb-3 border-bottom pb-2 text-primary">
+                        <i class="bi bi-receipt me-2"></i>Invoice & Thermal Print Preferences
+                    </h5>
+
+                    <div class="mb-3">
+                        <label for="{{ form.low_stock_threshold_default.id_for_label }}" class="form-label fw-semibold">Default Low Stock Alert Quantity</label>
+                        {{ form.low_stock_threshold_default }}
+                    </div>
+
+                    <div class="mb-3">
+                        <label for="{{ form.receipt_footer_note.id_for_label }}" class="form-label fw-semibold">Receipt Footer Greeting Note</label>
+                        {{ form.receipt_footer_note }}
+                    </div>
+
+                    <div class="mb-4">
+                        <label for="{{ form.terms_and_conditions.id_for_label }}" class="form-label fw-semibold">Terms & Conditions (Printed on A4 Invoice)</label>
+                        {{ form.terms_and_conditions }}
+                    </div>
+
+                    <div class="d-flex justify-content-end gap-2">
+                        <a href="{% url 'dashboard:index' %}" class="btn btn-light border px-4">Cancel</a>
+                        <button type="submit" class="btn btn-primary px-4 fw-semibold">
+                            <i class="bi bi-check2-circle me-1"></i> Save Store Settings
+                        </button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

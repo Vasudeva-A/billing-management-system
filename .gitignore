@@ -1,0 +1,22 @@
+# Python cache files
+__pycache__/
+*.py[cod]
+*$py.class
+
+# Virtual environment (.env directory in this project)
+.env/
+venv/
+env/
+
+# IDE files
+.vscode/
+.idea/
+
+# OS files
+Thumbs.db
+Desktop.ini
+.DS_Store
+
+# Note: If you want to keep your existing test/shop database on the other PC,
+# you can leave db.sqlite3 un-ignored. If you want a fresh database, uncomment the line below:
+# db.sqlite3

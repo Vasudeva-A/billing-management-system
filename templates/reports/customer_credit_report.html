@@ -1,0 +1,98 @@
+{% extends 'base.html' %}
+{% load humanize %}
+
+{% block title %}Customer Credit & Outstanding Balance Report{% endblock %}
+
+{% block content %}
+<div class="container-fluid px-0">
+    <div class="d-flex flex-column flex-md-row justify-content-between align-items-md-center pb-3 mb-4 border-bottom">
+        <div>
+            <h3 class="fw-bold mb-1">Customer Credit & Outstanding Balance Report</h3>
+            <p class="text-muted small mb-0">Detailed aging of outstanding receivables across retail and wholesale clients.</p>
+        </div>
+        <div class="mt-3 mt-md-0 d-flex gap-2">
+            <a href="?export=csv" class="btn btn-outline-success d-flex align-items-center gap-2">
+                <i class="bi bi-file-earmark-spreadsheet-fill"></i> Export CSV
+            </a>
+            <button onclick="window.print()" class="btn btn-outline-dark d-flex align-items-center gap-2 no-print">
+                <i class="bi bi-printer"></i> Print Report
+            </button>
+            <a href="{% url 'payments:pending_list' %}" class="btn btn-warning text-dark">
+                <i class="bi bi-wallet2"></i> Pending Bills
+            </a>
+        </div>
+    </div>
+
+    <!-- Outstanding Metric Card -->
+    <div class="row g-3 mb-4">
+        <div class="col-12 col-md-6">
+            <div class="kpi-card border-start border-4 border-danger">
+                <div class="kpi-label">Total Outstanding Customer Credit</div>
+                <div class="kpi-value text-danger">{{ shop.currency_symbol }}{{ total_credit_due|floatformat:2|intcomma }}</div>
+                <small class="text-muted">Total receivables across {{ records|length }} customer accounts</small>
+            </div>
+        </div>
+    </div>
+
+    <!-- Table -->
+    <div class="card-custom">
+        <div class="table-responsive">
+            <table class="table table-hover align-middle mb-0">
+                <thead class="table-light">
+                    <tr>
+                        <th>Customer / Enterprise</th>
+                        <th>Type</th>
+                        <th>Mobile</th>
+                        <th>GSTIN</th>
+                        <th>Total Lifetime Invoiced</th>
+                        <th>Total Payments Received</th>
+                        <th>Credit Limit</th>
+                        <th class="text-end">Outstanding Due (₹)</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for r in records %}
+                    <tr>
+                        <td>
+                            <a href="{% url 'customers:customer_detail' r.customer.id %}" class="fw-bold text-dark text-decoration-none">
+                                {{ r.customer.display_name }}
+                            </a>
+                        </td>
+                        <td>
+                            {% if r.customer.customer_type == 'WHOLESALE' %}
+                            <span class="badge bg-primary">Wholesale</span>
+                            {% else %}
+                            <span class="badge bg-secondary">Retail</span>
+                            {% endif %}
+                        </td>
+                        <td>{{ r.customer.mobile }}</td>
+                        <td><small>{{ r.customer.gstin|default:"-" }}</small></td>
+                        <td>{{ shop.currency_symbol }}{{ r.total_billed|floatformat:2|intcomma }}</td>
+                        <td class="text-success">{{ shop.currency_symbol }}{{ r.total_paid|floatformat:2|intcomma }}</td>
+                        <td class="text-muted">{{ shop.currency_symbol }}{{ r.credit_limit|floatformat:2|intcomma }}</td>
+                        <td class="text-end fw-bold text-danger fs-6">
+                            {{ shop.currency_symbol }}{{ r.pending_balance|floatformat:2|intcomma }}
+                        </td>
+                    </tr>
+                    {% empty %}
+                    <tr>
+                        <td colspan="8" class="text-center py-5 text-muted">
+                            <i class="bi bi-check-circle-fill text-success fs-2 d-block mb-2"></i>
+                            All customer credits have been settled. No pending dues!
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+                {% if records %}
+                <tfoot class="table-light fw-bold">
+                    <tr>
+                        <td colspan="7">TOTAL RECEIVABLES OVERDUE</td>
+                        <td class="text-end text-danger fs-5">{{ shop.currency_symbol }}{{ total_credit_due|floatformat:2|intcomma }}</td>
+                    </tr>
+                </tfoot>
+                {% endif %}
+            </table>
+        </div>
+    </div>
+</div>
+{% endblock %}

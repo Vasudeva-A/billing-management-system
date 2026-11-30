@@ -1,0 +1,142 @@
+{% extends 'base.html' %}
+{% load humanize %}
+
+{% block title %}Supplier Ledger - {{ supplier.name }}{% endblock %}
+
+{% block content %}
+<div class="container-fluid px-0">
+    <div class="d-flex flex-column flex-md-row justify-content-between align-items-md-center pb-3 mb-4 border-bottom">
+        <div>
+            <h3 class="fw-bold mb-1">{{ supplier.name }}</h3>
+            <p class="text-muted small mb-0">Contact: {{ supplier.contact_person|default:"N/A" }} &bull; Ph: {{ supplier.mobile }} &bull; GSTIN: {{ supplier.gstin|default:"N/A" }}</p>
+        </div>
+        <div class="mt-3 mt-md-0 d-flex gap-2">
+            <a href="{% url 'purchases:purchase_create' %}?supplier_id={{ supplier.id }}" class="btn btn-primary d-flex align-items-center gap-2 shadow-sm">
+                <i class="bi bi-cart-plus-fill"></i> Inward Purchase
+            </a>
+            <a href="{% url 'payments:record_payment' %}?supplier_id={{ supplier.id }}" class="btn btn-success d-flex align-items-center gap-2">
+                <i class="bi bi-cash"></i> Pay Supplier
+            </a>
+            <a href="{% url 'suppliers:supplier_update' supplier.id %}" class="btn btn-outline-secondary">
+                <i class="bi bi-pencil"></i> Edit Profile
+            </a>
+        </div>
+    </div>
+
+    <!-- Financial Ledger Summary -->
+    <div class="row g-3 mb-4">
+        <div class="col-12 col-sm-4">
+            <div class="kpi-card border-start border-4 border-primary">
+                <div class="kpi-label">Total Inward Purchases</div>
+                <div class="kpi-value text-primary">{{ shop.currency_symbol }}{{ supplier.total_purchases_amount|floatformat:2|intcomma }}</div>
+                <small class="text-muted">Total value of goods supplied</small>
+            </div>
+        </div>
+        <div class="col-12 col-sm-4">
+            <div class="kpi-card border-start border-4 border-success">
+                <div class="kpi-label">Total Paid to Supplier</div>
+                <div class="kpi-value text-success">{{ shop.currency_symbol }}{{ supplier.total_paid_amount|floatformat:2|intcomma }}</div>
+                <small class="text-muted">Settled vouchers</small>
+            </div>
+        </div>
+        <div class="col-12 col-sm-4">
+            <div class="kpi-card border-start border-4 border-warning">
+                <div class="kpi-label">Outstanding Payable Due</div>
+                <div class="kpi-value text-warning">{{ shop.currency_symbol }}{{ supplier.outstanding_balance|floatformat:2|intcomma }}</div>
+                <small class="text-muted">Pending balance to settle</small>
+            </div>
+        </div>
+    </div>
+
+    <!-- Purchases & Payments Lists -->
+    <div class="row g-4">
+        <!-- Inward Purchases -->
+        <div class="col-12 col-lg-7">
+            <div class="card-custom h-100">
+                <div class="card-header-custom">
+                    <h6 class="mb-0 fw-bold"><i class="bi bi-cart-check text-primary me-2"></i>Inward Purchase Bills</h6>
+                    <span class="badge bg-light text-dark border">{{ purchases.count }} Records</span>
+                </div>
+                <div class="table-responsive">
+                    <table class="table table-hover align-middle mb-0 small">
+                        <thead class="table-light">
+                            <tr>
+                                <th>Purchase No.</th>
+                                <th>Date</th>
+                                <th>Supplier Bill No.</th>
+                                <th>Total Cost</th>
+                                <th>Status</th>
+                                <th class="text-end">View</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% for pur in purchases %}
+                            <tr>
+                                <td>
+                                    <a href="{% url 'purchases:purchase_detail' pur.id %}" class="fw-bold text-decoration-none">
+                                        {{ pur.purchase_number }}
+                                    </a>
+                                </td>
+                                <td>{{ pur.purchase_date|date:"d M Y" }}</td>
+                                <td><code>{{ pur.supplier_bill_no|default:"-" }}</code></td>
+                                <td class="fw-bold">{{ shop.currency_symbol }}{{ pur.total_amount|floatformat:2 }}</td>
+                                <td>
+                                    {% if pur.payment_status == 'PAID' %}
+                                    <span class="badge bg-success">Paid</span>
+                                    {% elif pur.payment_status == 'PARTIALLY_PAID' %}
+                                    <span class="badge bg-warning text-dark">Partial</span>
+                                    {% else %}
+                                    <span class="badge bg-danger">Unpaid</span>
+                                    {% endif %}
+                                </td>
+                                <td class="text-end">
+                                    <a href="{% url 'purchases:purchase_detail' pur.id %}" class="btn btn-sm btn-light border">
+                                        <i class="bi bi-eye"></i>
+                                    </a>
+                                </td>
+                            </tr>
+                            {% empty %}
+                            <tr><td colspan="6" class="text-center py-4 text-muted">No purchase records recorded yet.</td></tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+
+        <!-- Payments Disbursed -->
+        <div class="col-12 col-lg-5">
+            <div class="card-custom h-100">
+                <div class="card-header-custom">
+                    <h6 class="mb-0 fw-bold"><i class="bi bi-cash-stack text-success me-2"></i>Payment Disbursements</h6>
+                    <span class="badge bg-light text-dark border">{{ payments.count }} Vouchers</span>
+                </div>
+                <div class="table-responsive">
+                    <table class="table table-hover align-middle mb-0 small">
+                        <thead class="table-light">
+                            <tr>
+                                <th>Voucher No.</th>
+                                <th>Date</th>
+                                <th>Mode</th>
+                                <th class="text-end">Amount Paid</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% for pmt in payments %}
+                            <tr>
+                                <td><span class="fw-semibold">{{ pmt.receipt_number }}</span></td>
+                                <td>{{ pmt.payment_date|date:"d M Y" }}</td>
+                                <td><span class="badge bg-light text-dark border">{{ pmt.get_payment_method_display }}</span></td>
+                                <td class="text-end fw-bold text-success">-{{ shop.currency_symbol }}{{ pmt.amount|floatformat:2 }}</td>
+                            </tr>
+                            {% empty %}
+                            <tr><td colspan="4" class="text-center py-4 text-muted">No disbursement records found.</td></tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

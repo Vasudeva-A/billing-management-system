@@ -1,0 +1,190 @@
+{% extends 'base.html' %}
+
+{% block title %}{{ page_title }}{% endblock %}
+
+{% block content %}
+<div class="container-fluid px-0">
+    <div class="d-flex align-items-center justify-content-between pb-3 mb-4 border-bottom">
+        <div>
+            <h3 class="fw-bold mb-1">{{ page_title }}</h3>
+            <p class="text-muted small mb-0">Define product measurement unit, purchase cost, retail/wholesale rates, and stock alerts.</p>
+        </div>
+        <a href="{% url 'products:product_list' %}" class="btn btn-outline-secondary">
+            <i class="bi bi-arrow-left me-1"></i> Back to Product List
+        </a>
+    </div>
+
+    <form method="post" enctype="multipart/form-data">
+        {% csrf_token %}
+
+        <div class="row g-4">
+            <!-- Left Column: Primary Details -->
+            <div class="col-12 col-lg-8">
+                <!-- Basic Information Card -->
+                <div class="card-custom p-4 mb-4">
+                    <h5 class="fw-bold mb-3 border-bottom pb-2"><i class="bi bi-info-circle text-primary me-2"></i>Product Information</h5>
+                    
+                    <div class="mb-3">
+                        <label for="{{ form.name.id_for_label }}" class="form-label fw-semibold">Product Name <span class="text-danger">*</span></label>
+                        {{ form.name }}
+                        {% if form.name.errors %}<div class="text-danger small mt-1">{{ form.name.errors.0 }}</div>{% endif %}
+                    </div>
+
+                    <div class="row g-3 mb-3">
+                        <div class="col-12 col-sm-6">
+                            <label for="{{ form.category.id_for_label }}" class="form-label fw-semibold">Category <span class="text-danger">*</span></label>
+                            {{ form.category }}
+                            {% if form.category.errors %}<div class="text-danger small mt-1">{{ form.category.errors.0 }}</div>{% endif %}
+                        </div>
+                        <div class="col-12 col-sm-6">
+                            <label for="{{ form.brand.id_for_label }}" class="form-label fw-semibold">Brand / Manufacturer</label>
+                            {{ form.brand }}
+                            {% if form.brand.errors %}<div class="text-danger small mt-1">{{ form.brand.errors.0 }}</div>{% endif %}
+                        </div>
+                    </div>
+
+                    <div class="row g-3 mb-3">
+                        <div class="col-12 col-sm-6">
+                            <label for="{{ form.sku.id_for_label }}" class="form-label fw-semibold d-flex justify-content-between align-items-center">
+                                <span>SKU / Barcode Number</span>
+                                <small class="text-primary fw-normal" style="cursor: pointer;" id="autoGenBarcodeLink">
+                                    <i class="bi bi-magic"></i> Auto Generate
+                                </small>
+                            </label>
+                            <div class="input-group">
+                                {{ form.sku }}
+                                <button type="button" class="btn btn-outline-secondary" id="autoGenBarcodeBtn" title="Generate New 12-Digit Barcode">
+                                    <i class="bi bi-upc"></i> Generate
+                                </button>
+                            </div>
+                            <small class="text-muted" style="font-size: 0.72rem;">Leave empty to auto-generate, or scan manufacturer barcode.</small>
+                            {% if form.sku.errors %}<div class="text-danger small mt-1">{{ form.sku.errors.0 }}</div>{% endif %}
+                        </div>
+                        <div class="col-12 col-sm-6">
+                            <label for="{{ form.gst_percentage.id_for_label }}" class="form-label fw-semibold">GST Tax Rate <span class="text-danger">*</span></label>
+                            {{ form.gst_percentage }}
+                            {% if form.gst_percentage.errors %}<div class="text-danger small mt-1">{{ form.gst_percentage.errors.0 }}</div>{% endif %}
+                        </div>
+                    </div>
+
+                    <div class="mb-0">
+                        <label for="{{ form.description.id_for_label }}" class="form-label fw-semibold">Description & Technical Specifications</label>
+                        {{ form.description }}
+                    </div>
+                </div>
+
+                <!-- Pricing & Costs Card -->
+                <div class="card-custom p-4">
+                    <h5 class="fw-bold mb-3 border-bottom pb-2"><i class="bi bi-currency-rupee text-success me-2"></i>Pricing Structure</h5>
+
+                    <div class="row g-3">
+                        <div class="col-12 col-sm-4">
+                            <label for="{{ form.purchase_price.id_for_label }}" class="form-label fw-semibold">Purchase Cost (₹) <span class="text-danger">*</span></label>
+                            {{ form.purchase_price }}
+                            <small class="text-muted">Your inward buying rate</small>
+                            {% if form.purchase_price.errors %}<div class="text-danger small mt-1">{{ form.purchase_price.errors.0 }}</div>{% endif %}
+                        </div>
+                        <div class="col-12 col-sm-4">
+                            <label for="{{ form.retail_price.id_for_label }}" class="form-label fw-semibold">Retail Price (₹) <span class="text-danger">*</span></label>
+                            {{ form.retail_price }}
+                            <small class="text-muted">For retail customers & POS</small>
+                            {% if form.retail_price.errors %}<div class="text-danger small mt-1">{{ form.retail_price.errors.0 }}</div>{% endif %}
+                        </div>
+                        <div class="col-12 col-sm-4">
+                            <label for="{{ form.wholesale_price.id_for_label }}" class="form-label fw-semibold">Wholesale Price (₹) <span class="text-danger">*</span></label>
+                            {{ form.wholesale_price }}
+                            <small class="text-muted">For B2B / contractors</small>
+                            {% if form.wholesale_price.errors %}<div class="text-danger small mt-1">{{ form.wholesale_price.errors.0 }}</div>{% endif %}
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Right Column: Measurement & Stock Attributes -->
+            <div class="col-12 col-lg-4">
+                <div class="card-custom p-4 mb-4">
+                    <h5 class="fw-bold mb-3 border-bottom pb-2"><i class="bi bi-rulers text-warning me-2"></i>Measurement & Stock</h5>
+
+                    <div class="mb-3">
+                        <label for="{{ form.unit.id_for_label }}" class="form-label fw-semibold">Measurement Unit <span class="text-danger">*</span></label>
+                        {{ form.unit }}
+                        <small class="text-muted">Piece, Metre, Feet, Kg, Litre, Roll, Set</small>
+                    </div>
+
+                    <div class="mb-3">
+                        <label for="{{ form.available_quantity.id_for_label }}" class="form-label fw-semibold">Opening Stock Quantity <span class="text-danger">*</span></label>
+                        {{ form.available_quantity }}
+                        <small class="text-muted">Supports decimals (e.g. 150.5 metres)</small>
+                        {% if form.available_quantity.errors %}<div class="text-danger small mt-1">{{ form.available_quantity.errors.0 }}</div>{% endif %}
+                    </div>
+
+                    <div class="mb-3">
+                        <label for="{{ form.minimum_stock.id_for_label }}" class="form-label fw-semibold">Low Stock Alert Threshold <span class="text-danger">*</span></label>
+                        {{ form.minimum_stock }}
+                        <small class="text-muted">Warn when stock falls at or below this value</small>
+                        {% if form.minimum_stock.errors %}<div class="text-danger small mt-1">{{ form.minimum_stock.errors.0 }}</div>{% endif %}
+                    </div>
+
+                    <div class="form-check form-switch mb-3 p-3 bg-light rounded border">
+                        {{ form.is_cut_to_length }}
+                        <label class="form-check-label fw-semibold ms-2" for="{{ form.is_cut_to_length.id_for_label }}">
+                            Cut-to-Length Product
+                        </label>
+                        <div class="text-muted small ps-2 mt-1">Enable dynamic metre/feet billing calculator on POS for wires, cables, and pipes.</div>
+                    </div>
+
+                    <div class="mb-3">
+                        <label for="{{ form.product_image.id_for_label }}" class="form-label fw-semibold">Product Photo</label>
+                        {{ form.product_image }}
+                        {% if form.instance.product_image %}
+                        <div class="mt-2 text-center">
+                            <img src="{{ form.instance.product_image.url }}" alt="Preview" class="img-thumbnail" style="max-height: 100px;">
+                        </div>
+                        {% endif %}
+                    </div>
+
+                    <div class="form-check form-switch mb-4">
+                        {{ form.is_active }}
+                        <label class="form-check-label fw-semibold" for="{{ form.is_active.id_for_label }}">Active for Billing & POS</label>
+                    </div>
+
+                    <div class="d-grid gap-2">
+                        <button type="submit" class="btn btn-primary py-2 fw-semibold">
+                            <i class="bi bi-check2-circle me-1"></i> Save Product
+                        </button>
+                        <a href="{% url 'products:product_list' %}" class="btn btn-light border py-2">Cancel</a>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </form>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+document.addEventListener('DOMContentLoaded', function() {
+    const skuInput = document.getElementById('productSkuInput');
+    const genBtn = document.getElementById('autoGenBarcodeBtn');
+    const genLink = document.getElementById('autoGenBarcodeLink');
+
+    function generate12DigitBarcode() {
+        // Generates standard 12-digit Indian EAN prefix (890 + 9 random digits)
+        const randPart = Math.floor(100000000 + Math.random() * 900000000);
+        return '890' + randPart;
+    }
+
+    if (genBtn && skuInput) {
+        genBtn.addEventListener('click', function() {
+            skuInput.value = generate12DigitBarcode();
+        });
+    }
+
+    if (genLink && skuInput) {
+        genLink.addEventListener('click', function() {
+            skuInput.value = generate12DigitBarcode();
+        });
+    }
+});
+</script>
+{% endblock %}

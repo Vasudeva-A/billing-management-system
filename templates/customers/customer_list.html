@@ -1,0 +1,161 @@
+{% extends 'base.html' %}
+{% load humanize %}
+
+{% block title %}Customers & Wholesale Clients{% endblock %}
+
+{% block content %}
+<div class="container-fluid px-0">
+    <div class="d-flex flex-column flex-md-row justify-content-between align-items-md-center pb-3 mb-4 border-bottom">
+        <div>
+            <h3 class="fw-bold mb-1">Customer Accounts & Credit Details</h3>
+            <p class="text-muted small mb-0">Retail consumers, wholesale contractors, credit balances, and lifetime sales.</p>
+        </div>
+        <div class="mt-3 mt-md-0 d-flex gap-2">
+            <a href="{% url 'customers:customer_create' %}" class="btn btn-primary px-3 shadow-sm d-flex align-items-center gap-2">
+                <i class="bi bi-person-plus-fill"></i> Add New Customer
+            </a>
+            <a href="{% url 'payments:pending_list' %}" class="btn btn-warning text-dark px-3 d-flex align-items-center gap-2">
+                <i class="bi bi-wallet2"></i> Pending Due Bills
+            </a>
+        </div>
+    </div>
+
+    <!-- Quick Stats Cards -->
+    <div class="row g-3 mb-4">
+        <div class="col-12 col-sm-4">
+            <div class="kpi-card border-start border-4 border-primary">
+                <div class="kpi-label">Total Registered</div>
+                <div class="kpi-value text-primary">{{ total_customers_count }}</div>
+                <small class="text-muted">{{ retail_count }} Retail &bull; {{ wholesale_count }} Wholesale</small>
+            </div>
+        </div>
+        <div class="col-12 col-sm-4">
+            <div class="kpi-card border-start border-4 border-info">
+                <div class="kpi-label">Wholesale / B2B Clients</div>
+                <div class="kpi-value text-info">{{ wholesale_count }}</div>
+                <small class="text-muted">Contractors & Enterprises</small>
+            </div>
+        </div>
+        <div class="col-12 col-sm-4">
+            <div class="kpi-card border-start border-4 border-danger">
+                <div class="kpi-label">Total Credit Outstanding</div>
+                <div class="kpi-value text-danger">{{ shop.currency_symbol }}{{ total_credit_outstanding|floatformat:2|intcomma }}</div>
+                <small class="text-muted">Pending customer receivables</small>
+            </div>
+        </div>
+    </div>
+
+    <!-- Filter Bar -->
+    <div class="card-custom mb-4 p-3">
+        <form method="get" class="row g-2 align-items-center">
+            <div class="col-12 col-md-5">
+                <div class="input-group">
+                    <span class="input-group-text bg-white"><i class="bi bi-search text-muted"></i></span>
+                    <input type="text" name="q" value="{{ search_q }}" class="form-control" placeholder="Search by customer name, mobile, company...">
+                </div>
+            </div>
+            <div class="col-6 col-md-3">
+                <select name="type" class="form-select">
+                    <option value="">All Customer Types</option>
+                    <option value="RETAIL" {% if selected_type == 'RETAIL' %}selected{% endif %}>Retail Only</option>
+                    <option value="WHOLESALE" {% if selected_type == 'WHOLESALE' %}selected{% endif %}>Wholesale / B2B Only</option>
+                </select>
+            </div>
+            <div class="col-6 col-md-3">
+                <select name="balance" class="form-select">
+                    <option value="">All Balances</option>
+                    <option value="pending" {% if selected_balance == 'pending' %}selected{% endif %}>With Pending Due Only</option>
+                </select>
+            </div>
+            <div class="col-12 col-md-1">
+                <button type="submit" class="btn btn-secondary w-100">Filter</button>
+            </div>
+        </form>
+    </div>
+
+    <!-- Customer Table -->
+    <div class="card-custom">
+        <div class="table-responsive">
+            <table class="table table-hover align-middle mb-0">
+                <thead class="table-light">
+                    <tr>
+                        <th>Customer / Enterprise</th>
+                        <th>Type</th>
+                        <th>Mobile</th>
+                        <th>GSTIN</th>
+                        <th>Total Invoiced</th>
+                        <th>Total Paid</th>
+                        <th>Pending Due Balance</th>
+                        <th class="text-end">Actions</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for c in customers %}
+                    <tr>
+                        <td>
+                            <a href="{% url 'customers:customer_detail' c.id %}" class="fw-bold text-dark text-decoration-none">
+                                {{ c.display_name }}
+                            </a>
+                            {% if c.contact_person %}<div class="small text-muted">Attn: {{ c.contact_person }}</div>{% endif %}
+                        </td>
+                        <td>
+                            {% if c.customer_type == 'WHOLESALE' %}
+                            <span class="badge bg-primary">Wholesale</span>
+                            {% else %}
+                            <span class="badge bg-secondary">Retail</span>
+                            {% endif %}
+                        </td>
+                        <td>
+                            <a href="tel:{{ c.mobile }}" class="text-decoration-none text-dark">
+                                <i class="bi bi-telephone text-primary me-1"></i> {{ c.mobile }}
+                            </a>
+                        </td>
+                        <td><small>{{ c.gstin|default:"-" }}</small></td>
+                        <td class="fw-semibold">{{ shop.currency_symbol }}{{ c.total_purchases_amount|floatformat:2|intcomma }}</td>
+                        <td class="text-success">{{ shop.currency_symbol }}{{ c.total_paid_amount|floatformat:2|intcomma }}</td>
+                        <td>
+                            {% if c.pending_balance > 0 %}
+                            <span class="badge bg-danger fs-6 px-2 py-1">
+                                {{ shop.currency_symbol }}{{ c.pending_balance|floatformat:2|intcomma }} Due
+                            </span>
+                            {% else %}
+                            <span class="badge bg-success bg-opacity-10 text-success border border-success border-opacity-25">
+                                Nil (All Clear)
+                            </span>
+                            {% endif %}
+                        </td>
+                        <td class="text-end">
+                            <div class="btn-group btn-group-sm">
+                                <a href="{% url 'customers:customer_detail' c.id %}" class="btn btn-light border" title="Customer Statement">
+                                    <i class="bi bi-eye"></i>
+                                </a>
+                                <a href="{% url 'billing:pos' %}?customer_id={{ c.id }}" class="btn btn-light border text-primary" title="New Bill for Customer">
+                                    <i class="bi bi-cart-plus"></i> Bill
+                                </a>
+                                <a href="{% url 'customers:customer_update' c.id %}" class="btn btn-light border" title="Edit">
+                                    <i class="bi bi-pencil"></i>
+                                </a>
+                                <a href="{% url 'customers:customer_delete' c.id %}" class="btn btn-light border text-danger" title="Delete">
+                                    <i class="bi bi-trash"></i>
+                                </a>
+                            </div>
+                        </td>
+                    </tr>
+                    {% empty %}
+                    <tr>
+                        <td colspan="8" class="text-center py-5 text-muted">
+                            <i class="bi bi-people fs-1 d-block mb-3"></i>
+                            <h5>No customers found</h5>
+                            <p class="small">Register frequent buyers or wholesale clients for fast automated billing.</p>
+                            <a href="{% url 'customers:customer_create' %}" class="btn btn-primary mt-2">Register Customer</a>
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+
+    {% include 'includes/pagination.html' %}
+</div>
+{% endblock %}
